@@ -23,6 +23,7 @@
     "prepare-badges": "npm run trim-badges && npm run optimize-badges && npm run publish-badges"
   },
   "dependencies": {
+    "@capacitor/core": "^8.6.2",
     "canvas": "^3.2.3",
     "firebase": "^10.12.5",
     "firebase-admin": "^14.1.0",
@@ -36,6 +37,7 @@
     "react-pdf": "^10.4.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.2",
     "@eslint/eslintrc": "^3.2.0",
     "@firebase/rules-unit-testing": "^3.0.3",
     "@types/node": "^20.10.6",

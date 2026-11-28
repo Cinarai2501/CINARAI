@@ -291,15 +291,13 @@ export function StudentDetail({
                 </p>
                 <h3 className="text-base font-black text-neutral-900">Analisis Siswa 🤖</h3>
               </div>
-              {!insight && (
-                <button
-                  onClick={onGenerateInsight}
-                  disabled={insightLoading}
-                  className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 transition-colors"
-                >
-                  {insightLoading ? 'Menganalisis…' : 'Analisis'}
-                </button>
-              )}
+              <button
+                onClick={onGenerateInsight}
+                disabled={insightLoading}
+                className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 transition-colors"
+              >
+                {insightLoading ? 'Menganalisis…' : 'Buat analisis'}
+              </button>
             </div>
 
             {insightError && (

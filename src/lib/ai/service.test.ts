@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { AiRouter } from './router';
 import { buildStudentInsightPrompt, buildTutorPrompt, generateStudentInsight, generateTutorResponse } from './service';
 import type { AiProvider } from './provider';
 
@@ -113,6 +114,65 @@ test('generateStudentInsight falls back to a local summary when AI is unavailabl
   assert.match(result.capabilitySummary, /Ayu/i);
   assert.match(result.weakestStage, /Identifikasi/i);
   assert.match(result.teacherRecommendation, /fokus/i);
+});
+
+test('generateStudentInsight accepts a second request immediately after the first completes', async () => {
+  let requestCount = 0;
+  const router = {
+    generate: async () => {
+      requestCount += 1;
+      return {
+        provider: 'gemini' as const,
+        content: JSON.stringify({
+          capabilitySummary: `Analisis ${requestCount}`,
+          weakestStage: 'Identifikasi',
+          bestStage: 'Refleksi',
+          errorPattern: 'Belum terlihat',
+          teacherRecommendation: 'Lanjutkan latihan',
+          remedial: 'Latihan bertahap',
+          enrichment: 'Tantangan lanjutan',
+        }),
+      };
+    },
+  };
+  const context = {
+    studentName: 'Ayu',
+    progressDocuments: [],
+    reflections: [],
+    activities: [],
+  };
+
+  const firstResult = await generateStudentInsight(context, { retryCount: 0, router });
+  const secondResult = await generateStudentInsight(context, { retryCount: 0, router });
+
+  assert.equal(firstResult.capabilitySummary, 'Analisis 1');
+  assert.equal(secondResult.capabilitySummary, 'Analisis 2');
+  assert.equal(firstResult.fallbackUsed, false);
+  assert.equal(secondResult.fallbackUsed, false);
+  assert.equal(requestCount, 2);
+});
+
+test('generateStudentInsight reports provider HTTP 429 instead of returning a cooldown or fallback', async () => {
+  let requestCount = 0;
+  const router = new AiRouter(
+    [{
+      name: 'gemini',
+      generate: async () => {
+        requestCount += 1;
+        throw Object.assign(new Error('HTTP 429: quota exceeded'), { statusCode: 429 });
+      },
+    }],
+    { info() {}, warn() {}, error() {} },
+  );
+
+  await assert.rejects(
+    generateStudentInsight(
+      { studentName: 'Ayu', progressDocuments: [], reflections: [], activities: [] },
+      { router },
+    ),
+    /Layanan AI sedang mencapai batas penggunaan/,
+  );
+  assert.equal(requestCount, 1);
 });
 
 test('buildTutorPrompt prioritizes explicit short-answer instructions from the user', () => {

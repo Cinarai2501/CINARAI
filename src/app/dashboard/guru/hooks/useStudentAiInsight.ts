@@ -9,6 +9,7 @@ import type { ComicProgressDocument } from '@/types/firestore';
 export function useStudentAiInsight() {
   const selectedUid = useRef<string | null>(null);
   const requestId = useRef(0);
+  const requestsInFlight = useRef(new Set<string>());
   const [insight, setInsight] = useState<AiInsight | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,12 +30,14 @@ export function useStudentAiInsight() {
     activities: unknown[]
   ) => {
     if (!uid || selectedUid.current !== uid) return;
+    if (requestsInFlight.current.has(uid)) return;
     if (progressList.length === 0 && reflections.length === 0 && activities.length === 0) {
       setInsight(null);
       setLoading(false);
       setError('Insight belum dapat dibuat karena belum ada data pembelajaran siswa.');
       return;
     }
+    requestsInFlight.current.add(uid);
     const currentRequest = ++requestId.current;
     setLoading(true);
     setError(null);
@@ -72,6 +75,7 @@ export function useStudentAiInsight() {
         setError(err instanceof Error ? err.message : 'Gagal menghasilkan analisis AI');
       }
     } finally {
+      requestsInFlight.current.delete(uid);
       if (selectedUid.current === uid && requestId.current === currentRequest) setLoading(false);
     }
   };

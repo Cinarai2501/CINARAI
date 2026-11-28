@@ -1,4 +1,4 @@
-import { AiRouter } from './router';
+import { AiRouter, AiRouterError } from './router';
 import type { AiProvider, AiRequestPayload, AiResponse } from './provider';
 import { buildTutorSystemPrompt } from './prompts/tutor';
 
@@ -220,6 +220,9 @@ export async function generateStudentInsight(
       }
     } catch (error) {
       console.error('[generateStudentInsight] AI request failed', error);
+      if (error instanceof AiRouterError && error.logs.some((entry) => entry.statusCode === 429)) {
+        throw new Error('Layanan AI sedang mencapai batas penggunaan. Silakan coba beberapa saat lagi.');
+      }
     }
   }
 

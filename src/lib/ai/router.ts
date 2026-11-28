@@ -24,6 +24,7 @@ export interface AiRouterLogEntry {
   provider: AiProviderName;
   status: 'success' | 'failed';
   reason?: string;
+  statusCode?: number;
 }
 
 export class AiRouterError extends Error {
@@ -136,7 +137,12 @@ export class AiRouter {
           ? (error as { statusCode: number }).statusCode
           : undefined;
 
-        logs.push({ provider: provider.name, status: 'failed', reason });
+        logs.push({
+          provider: provider.name,
+          status: 'failed',
+          reason,
+          ...(statusCode === undefined ? {} : { statusCode }),
+        });
 
         if (isTimeout) {
           this.logger.warn(`[AI Router] Provider = ${providerLabel}`);
