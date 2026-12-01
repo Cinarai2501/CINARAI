@@ -121,46 +121,46 @@ export function TeacherScreenHeader({
   icon?: ReactNode;
 }) {
   return (
-    <div>
-      <div className="flex min-h-[88px] items-center gap-3 bg-white px-4 py-3 sm:min-h-[100px] sm:gap-4 sm:px-6 sm:py-4">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Kembali ke Beranda"
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-800 ring-1 ring-blue-100 transition hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-        >
-          <ChevronLeftIcon />
-        </button>
-        {icon && (
-          <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 text-white shadow-sm sm:h-11 sm:w-11">
-            {icon}
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          {eyebrow && (
-            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-blue-700 sm:text-[11px] sm:tracking-[0.14em]">
-              {eyebrow}
-            </p>
+    <div className="relative h-[152px] overflow-hidden bg-blue-900 sm:h-[176px]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assets/dashboard/guru/teacher-dashboard-hero.webp"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover object-[72%_38%]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-blue-950/75 via-blue-900/55 to-blue-950/30" />
+      <div className="absolute inset-0 flex items-center px-3 py-3 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Kembali ke Beranda"
+            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/45 transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <ChevronLeftIcon />
+          </button>
+          {icon && (
+            <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/30 shadow-sm sm:h-11 sm:w-11">
+              {icon}
+            </span>
           )}
-          <h1 id={titleId} className="text-lg font-black leading-tight tracking-tight text-slate-900 sm:text-2xl">
-            {title}
-          </h1>
-          {subtitle && (
-            <p className="mt-0.5 text-xs leading-snug text-slate-600 sm:text-sm">
-              {subtitle}
-            </p>
-          )}
+          <div className="min-w-0 flex-1">
+            {eyebrow && (
+              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-blue-100 sm:text-[11px] sm:tracking-[0.14em]">
+                {eyebrow}
+              </p>
+            )}
+            <h1 id={titleId} className="text-lg font-black leading-tight tracking-tight text-white sm:text-2xl">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="mt-0.5 text-xs leading-snug text-blue-50 sm:text-sm">
+                {subtitle}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
-      <div className="relative h-[152px] overflow-hidden bg-blue-900 sm:h-[176px]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/assets/dashboard/guru/teacher-dashboard-hero.webp"
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover object-[72%_38%]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-950/60 via-blue-900/35 to-blue-800/15" />
       </div>
     </div>
   );

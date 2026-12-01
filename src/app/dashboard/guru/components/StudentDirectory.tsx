@@ -98,16 +98,6 @@ export function StudentDirectory({
         <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
           <FirestoreOperationErrors failures={errors} onRetry={onRetry} />
 
-          <div className="mb-5">
-            <h2 className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Ringkasan Siswa</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" aria-label="Ringkasan siswa">
-              <StudentSummary label="Total Siswa" value={summaryUnavailable ? '—' : allRows.length} tone="blue" />
-              <StudentSummary label="Aktif Belajar" value={progressSummaryUnavailable ? '—' : activeCount} tone="green" />
-              <StudentSummary label="Perlu Perhatian" value={progressSummaryUnavailable ? '—' : attentionCount} tone="orange" />
-              <StudentSummary label="Belum Mulai" value={progressSummaryUnavailable ? '—' : notStartedCount} tone="violet" />
-            </div>
-          </div>
-
           {view === 'hub' ? (
             <div className="space-y-5">
               <section aria-labelledby="student-category-title">
@@ -338,30 +328,6 @@ function SortButton({
       {label}
       {selectedKey === sortKey && <span>{sortDir === 'asc' ? '↑' : '↓'}</span>}
     </button>
-  );
-}
-
-function StudentSummary({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number | string;
-  tone: 'blue' | 'green' | 'orange' | 'violet';
-}) {
-  const tones = {
-    blue: 'border-blue-100 bg-blue-50 text-blue-800',
-    green: 'border-emerald-100 bg-emerald-50 text-emerald-800',
-    orange: 'border-orange-100 bg-orange-50 text-orange-800',
-    violet: 'border-violet-100 bg-violet-50 text-violet-800',
-  };
-
-  return (
-    <div className={`min-w-0 rounded-2xl border px-3 py-2.5 ${tones[tone]}`}>
-      <p className="text-[22px] font-black leading-none tabular-nums">{value}</p>
-      <p className="mt-1 text-[11px] font-semibold leading-tight text-slate-600 sm:text-xs">{label}</p>
-    </div>
   );
 }
 
