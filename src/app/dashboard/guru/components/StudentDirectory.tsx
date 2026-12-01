@@ -88,21 +88,14 @@ export function StudentDirectory({
   return (
     <section aria-labelledby="student-directory-title" className="mx-auto w-full max-w-4xl">
       <Card className="overflow-hidden rounded-[26px] border-blue-100/80 shadow-[0_12px_30px_rgba(30,64,175,0.12)] sm:rounded-[30px]">
-        <TeacherScreenHeader onBack={onBack} />
+        <TeacherScreenHeader
+          onBack={onBack}
+          eyebrow="Manajemen"
+          title="Daftar Siswa"
+          titleId="student-directory-title"
+        />
 
         <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">Manajemen</p>
-              <h1 id="student-directory-title" className="mt-0.5 text-[22px] font-black tracking-tight text-slate-900 sm:text-2xl">
-                Daftar Siswa
-              </h1>
-            </div>
-            <span className="flex-shrink-0 rounded-full bg-blue-50 px-3 py-2 text-[13px] font-bold text-blue-800 ring-1 ring-blue-100">
-              {summaryUnavailable ? '— siswa' : `${allRows.length} siswa`}
-            </span>
-          </div>
-
           <FirestoreOperationErrors failures={errors} onRetry={onRetry} />
 
           <div className="mb-5">

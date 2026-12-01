@@ -101,24 +101,16 @@ export function ModuleDirectory({
   return (
     <section aria-labelledby="module-directory-title" className="mx-auto w-full max-w-4xl">
       <Card className="overflow-hidden rounded-[26px] border-blue-100/80 shadow-[0_12px_30px_rgba(30,64,175,0.12)] sm:rounded-[30px]">
-        <TeacherScreenHeader onBack={onBack} />
+        <TeacherScreenHeader
+          onBack={onBack}
+          eyebrow="Pembelajaran"
+          title="Modul Pembelajaran"
+          titleId="module-directory-title"
+          subtitle="Pantau progres kelas di setiap modul"
+          icon={<BookIcon />}
+        />
 
         <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
-          <div className="flex items-center gap-3">
-            <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-blue-700 text-white shadow-[0_5px_12px_rgba(79,70,229,0.22)]">
-              <BookIcon />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">Pembelajaran</p>
-              <h1 id="module-directory-title" className="text-xl font-black leading-tight tracking-tight text-slate-900 sm:text-2xl">
-                Modul Pembelajaran
-              </h1>
-              <p className="mt-1 text-[13px] leading-snug text-slate-600 sm:text-sm">
-                Pantau progres kelas di setiap modul
-              </p>
-            </div>
-          </div>
-
           <div className="mt-4">
             <FirestoreOperationErrors failures={errors} onRetry={onRetry} />
           </div>

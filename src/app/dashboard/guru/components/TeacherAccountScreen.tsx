@@ -20,14 +20,12 @@ export function TeacherAccountScreen({ user, onBack, onLogout }: Props) {
   return (
     <section aria-labelledby="teacher-account-title" className="mx-auto w-full max-w-4xl">
       <Card className="overflow-hidden rounded-[26px] border-blue-100/80 shadow-[0_12px_30px_rgba(30,64,175,0.12)] sm:rounded-[30px]">
-        <TeacherScreenHeader onBack={onBack}>
-          <span className="mr-3 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15 text-sky-100 ring-1 ring-white/20">
-            <AccountHeaderIcon />
-          </span>
-          <h1 id="teacher-account-title" className="min-w-0 truncate text-xl font-black text-white sm:text-2xl">
-            Akun Guru
-          </h1>
-        </TeacherScreenHeader>
+        <TeacherScreenHeader
+          onBack={onBack}
+          title="Akun Guru"
+          titleId="teacher-account-title"
+          icon={<AccountHeaderIcon />}
+        />
 
         <div className="space-y-4 px-4 pb-5 pt-4 sm:space-y-5 sm:px-6 sm:pb-6 sm:pt-5">
           <Card className="rounded-2xl border-blue-100 bg-gradient-to-r from-blue-50 to-white p-4 shadow-sm sm:p-5">
