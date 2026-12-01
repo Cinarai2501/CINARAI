@@ -23,6 +23,7 @@
     "prepare-badges": "npm run trim-badges && npm run optimize-badges && npm run publish-badges"
   },
   "dependencies": {
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "canvas": "^3.2.3",
     "firebase": "^10.12.5",

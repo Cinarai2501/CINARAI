@@ -106,7 +106,6 @@ export function GuruHeader({ accountMenuOpen, onToggleAccount, onLogout }: Props
 }
 
 export function TeacherScreenHeader({
-  onBack,
   title,
   titleId,
   eyebrow,
@@ -132,14 +131,6 @@ export function TeacherScreenHeader({
       <div className="absolute inset-0 bg-gradient-to-r from-blue-950/75 via-blue-900/55 to-blue-950/30" />
       <div className="absolute inset-0 flex items-center px-3 py-3 sm:px-5 sm:py-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label="Kembali ke Beranda"
-            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/45 transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <ChevronLeftIcon />
-          </button>
           {icon && (
             <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/30 shadow-sm sm:h-11 sm:w-11">
               {icon}
@@ -206,14 +197,6 @@ function BellIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4" />
-    </svg>
-  );
-}
-
-function ChevronLeftIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m15 18-6-6 6-6" />
     </svg>
   );
 }

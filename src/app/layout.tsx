@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { SnackbarProvider } from '@/context/SnackbarContext';
+import { AndroidBackButtonHandler } from '@/components/AndroidBackButtonHandler';
 import { logAiProviderStartupStatus } from '@/lib/ai/debug';
 
 export const metadata: Metadata = {
@@ -27,6 +28,7 @@ export default function RootLayout({
     <html lang="id">
       <body>
         <AuthProvider>
+          <AndroidBackButtonHandler />
           <SnackbarProvider>
             {children}
           </SnackbarProvider>
