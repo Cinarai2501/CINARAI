@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type { User } from '@/types/auth';
@@ -28,7 +29,7 @@ export function TeacherAccountScreen({ user, onBack, onLogout }: Props) {
           </h1>
         </TeacherScreenHeader>
 
-        <div className="space-y-4 p-4 sm:space-y-4 sm:p-5">
+        <div className="space-y-4 px-4 pb-5 pt-4 sm:space-y-5 sm:px-6 sm:pb-6 sm:pt-5">
           <Card className="rounded-2xl border-blue-100 bg-gradient-to-r from-blue-50 to-white p-4 shadow-sm sm:p-5">
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <ProfileAvatar user={user} displayName={displayName} />
@@ -90,13 +91,24 @@ export function TeacherAccountScreen({ user, onBack, onLogout }: Props) {
 }
 
 function ProfileAvatar({ user, displayName }: { user: User | null; displayName: string }) {
+  const imageUrl = user?.photoURL?.trim() || user?.avatar?.trim() || null;
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const initials = displayName === 'Nama belum tersedia'
+    ? 'G'
+    : displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase() || 'G';
+
   return (
     <span className="flex h-[68px] w-[68px] flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-xl font-black text-blue-800 ring-2 ring-white shadow-sm sm:h-[76px] sm:w-[76px]">
-      {user?.photoURL ? (
+      {imageUrl && imageUrl !== failedImageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
+        <img
+          src={imageUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          onError={() => setFailedImageUrl(imageUrl)}
+        />
       ) : (
-        displayName === 'Nama belum tersedia' ? 'G' : displayName.charAt(0).toUpperCase()
+        initials
       )}
     </span>
   );

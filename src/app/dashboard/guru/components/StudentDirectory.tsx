@@ -90,7 +90,7 @@ export function StudentDirectory({
       <Card className="overflow-hidden rounded-[26px] border-blue-100/80 shadow-[0_12px_30px_rgba(30,64,175,0.12)] sm:rounded-[30px]">
         <TeacherScreenHeader onBack={onBack} />
 
-        <div className="px-4 pb-5 pt-5 sm:px-6 sm:pb-6 sm:pt-6">
+        <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">Manajemen</p>

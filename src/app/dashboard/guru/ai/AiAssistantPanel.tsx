@@ -109,7 +109,7 @@ export function AiAssistantPanel({
           </div>
         </TeacherScreenHeader>
 
-        <div className="p-4 sm:p-5">
+        <div className="px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-5">
           <div
             role="tablist"
             aria-label="Jenis analisis"
