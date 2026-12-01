@@ -4,7 +4,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 
 export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`rounded-2xl bg-white shadow-sm border border-neutral-100 ${className}`}>
+    <div className={`rounded-[24px] border border-blue-100/80 bg-white shadow-[0_8px_22px_rgba(30,64,175,0.10)] ${className}`}>
       {children}
     </div>
   );

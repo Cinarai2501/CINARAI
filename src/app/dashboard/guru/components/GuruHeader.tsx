@@ -1,93 +1,192 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import Image from 'next/image';
 import { useAuth } from '@/hooks/useAuth';
-import type { DashboardSummary } from '../types';
-
-function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 11) return 'Selamat Pagi ☀️';
-  if (h < 15) return 'Selamat Siang 🌤️';
-  if (h < 18) return 'Selamat Sore 🌅';
-  return 'Selamat Malam 🌙';
-}
 
 interface Props {
-  summary: DashboardSummary;
-  loading: boolean;
-  dataUnavailable: boolean;
+  accountMenuOpen: boolean;
+  onToggleAccount: () => void;
   onLogout: () => void;
 }
 
-export function GuruHeader({ summary, loading, dataUnavailable, onLogout }: Props) {
+export function GuruHeader({ accountMenuOpen, onToggleAccount, onLogout }: Props) {
   const { user } = useAuth();
-  const firstName = user?.displayName?.split(' ')[0] ?? 'Guru';
 
   return (
-    <div className="relative bg-gradient-to-br from-primary-600 via-primary-700 to-primary-800 pb-24 pt-safe overflow-hidden">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
-      <div className="pointer-events-none absolute -left-8 bottom-0 h-48 w-48 rounded-full bg-secondary-400/20" />
+    <div className="mx-auto max-w-5xl px-3 pt-3 sm:px-6 sm:pt-5">
+      <section
+        aria-label="Dashboard Guru"
+        className="relative isolate overflow-hidden rounded-[28px] border border-blue-100/70 bg-blue-900 shadow-[0_16px_38px_rgba(30,64,175,0.2)] sm:rounded-[32px]"
+      >
+        <div className="absolute inset-0 z-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/dashboard/guru/teacher-dashboard-hero.webp"
+            alt=""
+            className="h-full w-full object-cover object-[60%_center]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-blue-950/40 via-blue-950/15 to-blue-950/10" />
+          <div className="absolute inset-0 bg-gradient-to-b from-blue-950/15 via-transparent to-blue-950/10" />
+        </div>
 
-      <div className="relative mx-auto max-w-5xl px-4 pt-10 sm:px-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-primary-200">{getGreeting()}</p>
-            <h1 className="mt-0.5 text-2xl font-black text-white leading-tight">
-              Halo, {firstName}! 👋
-            </h1>
-            <p className="mt-1 text-sm text-primary-100">
-              {user?.email ?? ''}
-            </p>
-            {user?.displayName && (
-              <p className="mt-0.5 text-xs text-primary-200">Dashboard Guru · CINARAI</p>
-            )}
+        <header className="relative z-20 flex h-[56px] items-center justify-between gap-3 px-3 sm:h-[68px] sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <Image
+              src="/images/logo/logo.png"
+              alt="CINARAI"
+              width={48}
+              height={48}
+              className="h-9 w-9 flex-shrink-0 rounded-xl bg-white/95 object-contain p-0.5 shadow-sm sm:h-10 sm:w-10"
+              priority
+            />
+            <div className="min-w-0 text-white">
+              <p className="text-base font-black tracking-[0.1em] sm:text-lg">CINARAI</p>
+              <p className="truncate text-[10px] font-medium text-blue-50 sm:text-xs">Critical Numeracy with AR &amp; AI</p>
+            </div>
           </div>
 
-          <div className="flex-shrink-0 flex flex-col items-center gap-2">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white/20 text-2xl ring-4 ring-white/30 shadow-lg">
-              {user?.photoURL ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.photoURL} alt="avatar" className="h-14 w-14 rounded-full object-cover" />
-              ) : (
-                <span>👩‍🏫</span>
-              )}
+          <div id="teacher-account" className="relative flex flex-shrink-0 items-center gap-2 sm:gap-3">
+            <span
+              role="img"
+              aria-label="Notifikasi"
+              title="Notifikasi"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 sm:h-10 sm:w-10"
+            >
+              <BellIcon />
+            </span>
+            <div className="hidden text-right text-white sm:block">
+              <p className="max-w-40 truncate text-sm font-semibold">
+                {user?.displayName || 'Guru'}
+              </p>
+              <p className="text-xs text-blue-100">Guru</p>
             </div>
             <button
-              onClick={onLogout}
-              className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
+              type="button"
+              onClick={onToggleAccount}
+              aria-label="Buka menu akun"
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-bold text-blue-800 ring-2 ring-white/90 shadow-sm transition hover:ring-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-11 sm:w-11"
             >
-              Keluar
+              {user?.photoURL ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.photoURL} alt="" className="h-full w-full object-cover" />
+              ) : (
+                user?.displayName?.trim().charAt(0).toUpperCase() || 'G'
+              )}
             </button>
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Menu akun"
+                className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-xl"
+              >
+                <div className="border-b border-slate-100 px-2 pb-3">
+                  <p className="truncate text-sm font-bold">{user?.displayName || 'Guru'}</p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">{user?.email || ''}</p>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={onLogout}
+                  className="mt-2 flex min-h-11 w-full items-center rounded-xl px-2 text-left text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+                >
+                  Keluar dari akun
+                </button>
+              </div>
+            )}
           </div>
-        </div>
+        </header>
 
-        {/* Stat pills */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="rounded-xl bg-white/10 p-3 h-16 skeleton" />
-            ))
-          ) : (
-            <>
-              <StatPill label="Total Siswa" value={dataUnavailable ? '—' : String(summary.totalStudents)} emoji="👥" />
-              <StatPill label="Progres Berjalan" value={dataUnavailable || !summary.progressDocuments ? '—' : String(summary.activeStudents)} emoji="📈" />
-              <StatPill label="Total Komik" value={dataUnavailable ? '—' : String(summary.totalComics)} emoji="📚" />
-              <StatPill label="Siswa Tuntas" value={dataUnavailable || !summary.progressDocuments ? '—' : String(summary.studentsCompleted)} emoji="✅" />
-            </>
-          )}
-        </div>
-      </div>
+        <TeacherDashboardHero />
+      </section>
     </div>
   );
 }
 
-function StatPill({ label, value, emoji }: { label: string; value: string; emoji: string }) {
+export function TeacherScreenHeader({
+  onBack,
+  children,
+}: {
+  onBack: () => void;
+  children?: ReactNode;
+}) {
   return (
-    <div className="rounded-xl bg-white/15 px-3 py-2.5 backdrop-blur-sm">
-      <div className="flex items-center gap-1.5">
-        <span className="text-base">{emoji}</span>
-        <span className="text-lg font-black text-white">{value}</span>
-      </div>
-      <p className="mt-0.5 text-[11px] text-primary-200 leading-tight">{label}</p>
+    <div className="relative h-[84px] overflow-hidden bg-blue-900 sm:h-[94px]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assets/dashboard/guru/teacher-dashboard-hero.webp"
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover object-[72%_38%]"
+      />
+      <div className="absolute inset-0 bg-gradient-to-r from-blue-950/75 via-blue-900/45 to-blue-800/25" />
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Kembali ke Beranda"
+        className="absolute left-3 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/35 transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:left-5"
+      >
+        <ChevronLeftIcon />
+      </button>
+      {children && (
+        <div className="absolute inset-y-0 left-[60px] right-3 z-10 flex min-w-0 items-center sm:left-[76px] sm:right-6">
+          {children}
+        </div>
+      )}
     </div>
+  );
+}
+
+function TeacherDashboardHero() {
+  return (
+    <section
+      aria-labelledby="teacher-dashboard-welcome"
+      className="relative flex min-h-[164px] items-center px-4 pb-2 pt-1 sm:min-h-[205px] sm:px-8 sm:pb-6 sm:pt-2 lg:px-10"
+    >
+      <div className="relative z-20 max-w-[60%] text-white sm:max-w-[58%]">
+        <p className="mb-2 inline-flex rounded-full border border-amber-100/80 bg-amber-300 px-3.5 py-1.5 text-xs font-extrabold tracking-[0.04em] text-blue-950 shadow-sm sm:mb-2.5 sm:text-xs">
+          Dashboard Guru
+        </p>
+        <h1
+          id="teacher-dashboard-welcome"
+          className="text-[clamp(1.5rem,6.8vw,1.75rem)] font-black leading-[1.08] tracking-tight sm:text-3xl lg:text-4xl"
+        >
+          Selamat Datang,
+          <br />
+          Bu Guru!
+        </h1>
+        <p className="mt-2 max-w-[25rem] text-[13px] leading-relaxed text-blue-50 sm:mt-2.5 sm:text-sm">
+          Pantau, analisis, dan dampingi
+          <br />
+          proses belajar siswa di CINARAI.
+        </p>
+      </div>
+
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assets/dashboard/guru/teacher-dashboard-teacher.webp"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-0 right-1 z-10 h-[164px] max-w-[42%] object-contain object-bottom sm:right-6 sm:h-[198px] sm:max-w-[38%] lg:right-10 lg:h-[212px] lg:max-w-[36%]"
+      />
+    </section>
+  );
+}
+
+function BellIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4" />
+    </svg>
+  );
+}
+
+function ChevronLeftIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m15 18-6-6 6-6" />
+    </svg>
   );
 }
