@@ -23,6 +23,19 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function usernameMatchesReservation(uid, username) {
+      return username is string
+        && username.matches('^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$')
+        && existsAfter(/databases/$(database)/documents/usernames/$(username))
+        && getAfter(/databases/$(database)/documents/usernames/$(username)).data.uid == uid
+        && getAfter(/databases/$(database)/documents/usernames/$(username)).data.username == username;
+    }
+
+    function usernameReservationReleased(uid, username) {
+      return !existsAfter(/databases/$(database)/documents/usernames/$(username))
+        || getAfter(/databases/$(database)/documents/usernames/$(username)).data.uid != uid;
+    }
+
     function hasGradedCinaraiEvaluation(data) {
       return data.evaluationCinarai is map
         && data.evaluationCinarai.grading is map
@@ -78,11 +91,150 @@ service cloud.firestore {
       allow read: if isSignedIn() && (ownsUserDoc(uid) || isTeacher());
       allow create: if ownsUserDoc(uid)
         && request.resource.data.uid == uid
-        && request.resource.data.role == 'student';
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'username',
+          'role',
+          'isActive',
+          'duplicate',
+          'photoURL',
+          'updatedAt',
+          'createdAt'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'student'
+        && request.resource.data.isActive == true
+        && (!request.resource.data.keys().hasAny(['duplicate']) || request.resource.data.duplicate == false)
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$')
+        && usernameMatchesReservation(uid, request.resource.data.username)
+        && (!request.resource.data.keys().hasAny(['displayName'])
+          || (request.resource.data.displayName is string
+            && request.resource.data.displayName.size() >= 2
+            && request.resource.data.displayName.size() <= 100))
+        && (!request.resource.data.keys().hasAny(['photoURL'])
+          || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048));
       allow update: if ownsUserDoc(uid)
         && request.resource.data.uid == uid
-        && request.resource.data.role == resource.data.role;
-      allow delete: if ownsUserDoc(uid);
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email',
+          'displayName',
+          'username',
+          'nickname',
+          'gender',
+          'classLevel',
+          'bio',
+          'avatar',
+          'photoURL',
+          'phoneNumber',
+          'schoolName',
+          'nip',
+          'nuptk',
+          'subject',
+          'updatedAt'
+        ])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+          || (
+            request.auth.token.email_verified == true
+            && request.resource.data.email == request.auth.token.email
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['username'])
+          || (
+            request.resource.data.username is string
+            && request.resource.data.username.matches('^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$')
+            && usernameMatchesReservation(uid, request.resource.data.username)
+            && (
+              !resource.data.keys().hasAny(['username'])
+              || !(resource.data.username is string)
+              || resource.data.username.lower() == request.resource.data.username
+              || usernameReservationReleased(uid, resource.data.username.lower())
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['displayName'])
+          || (
+            request.resource.data.displayName is string
+            && request.resource.data.displayName.size() >= 2
+            && request.resource.data.displayName.size() <= 100
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['phoneNumber'])
+          || (
+            request.resource.data.phoneNumber is string
+            && (
+              request.resource.data.phoneNumber == ''
+              || request.resource.data.phoneNumber.matches('^\\+[0-9]{8,15}$')
+            )
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['classLevel'])
+          || !request.resource.data.keys().hasAny(['classLevel'])
+          || request.resource.data.classLevel in [
+            'Kelas I', 'Kelas II', 'Kelas III', 'Kelas IV', 'Kelas V', 'Kelas VI'
+          ]
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['schoolName'])
+          || (request.resource.data.schoolName is string && request.resource.data.schoolName.size() <= 120)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subject'])
+          || (request.resource.data.subject is string && request.resource.data.subject.size() <= 120)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nip'])
+          || (
+            request.resource.data.nip is string
+            && (request.resource.data.nip == '' || request.resource.data.nip.matches('^[0-9]{18}$'))
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nuptk'])
+          || (
+            request.resource.data.nuptk is string
+            && (request.resource.data.nuptk == '' || request.resource.data.nuptk.matches('^[0-9]{16}$'))
+          )
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['nickname'])
+          || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 40)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['gender'])
+          || request.resource.data.gender in ['Laki-laki', 'Perempuan']
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['bio'])
+          || (request.resource.data.bio is string && request.resource.data.bio.size() <= 500)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['avatar'])
+          || (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 2048)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['photoURL'])
+          || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048)
+        )
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['updatedAt'])
+          || request.resource.data.updatedAt is timestamp
+        );
+      allow delete: if ownsUserDoc(uid)
+        && (
+          !resource.data.keys().hasAny(['username'])
+          || !(resource.data.username is string)
+          || usernameReservationReleased(uid, resource.data.username.lower())
+        );
 
       match /progress/{comicId} {
         allow read: if isSignedIn() && (ownsUserDoc(uid) || isTeacher());
@@ -115,6 +267,27 @@ service cloud.firestore {
       match /aiTutorChats/{chatId} {
         allow read, create, update, delete: if ownsUserDoc(uid);
       }
+    }
+
+    match /usernames/{username} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'username'])
+        && request.resource.data.keys().hasAll(['uid', 'username'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == username
+        && username.matches('^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$')
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == username;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && (
+          !existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          || !getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.keys().hasAny(['username'])
+          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username != username
+        );
     }
 
     match /dashboard/{docId} {

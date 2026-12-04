@@ -11,21 +11,27 @@ import {
   resetPassword as firebaseResetPassword,
   subscribeToAuthChanges,
   updateUserProfile as firebaseUpdateUserProfile,
+  requestEmailChange as firebaseRequestEmailChange,
+  sendVerificationEmail as firebaseSendVerificationEmail,
+  refreshCurrentUser as firebaseRefreshCurrentUser,
   getCurrentUser,
   getSignInMethods,
   deleteAuthUser,
 } from '@/lib/firebase/auth';
+import { deleteField, serverTimestamp } from 'firebase/firestore';
 import { initializeUserProgress } from '@/services/comicProgress';
 import {
   getFirestoreDocument,
   queryFirestoreCollection,
-  upsertUser,
+  updateFirestoreDocument,
+  createUserWithUniqueUsername,
+  updateUserWithReservedUsername,
 } from '@/services/firestore';
 import {
   resolveUserRoleFromProfileAndClaims,
 } from '@/lib/auth/role';
 import { signUpUser, signInUser } from '@/lib/auth/authService';
-import type { User, AuthContextType, AuthState } from '@/types/auth';
+import type { User, AuthContextType, AuthState, TeacherAccountProfileUpdate } from '@/types/auth';
 import type { UserDocument, UserRole } from '@/types/firestore';
 
 declare global {
@@ -51,14 +57,19 @@ const mapFirebaseUserToUser = (
 ): User => ({
   uid: firebaseUser.uid,
   email: firebaseUser.email ?? userDocument?.email ?? null,
-  displayName: firebaseUser.displayName ?? userDocument?.displayName ?? null,
+  displayName: userDocument?.displayName ?? firebaseUser.displayName ?? null,
   username: userDocument?.username,
   nickname: userDocument?.nickname,
   gender: userDocument?.gender,
   classLevel: userDocument?.classLevel,
   bio: userDocument?.bio,
   avatar: userDocument?.avatar,
-  photoURL: firebaseUser.photoURL ?? userDocument?.photoURL ?? null,
+  phoneNumber: userDocument?.phoneNumber,
+  schoolName: userDocument?.schoolName,
+  nip: userDocument?.nip,
+  nuptk: userDocument?.nuptk,
+  subject: userDocument?.subject,
+  photoURL: userDocument?.photoURL ?? firebaseUser.photoURL ?? null,
   emailVerified: firebaseUser.emailVerified,
   createdAt: firebaseUser.metadata.creationTime
     ? new Date(firebaseUser.metadata.creationTime)
@@ -80,18 +91,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     setState((prev) => ({ ...prev, loading: true, error: null }));
 
     try {
-      const [userDocument, claimsResult] = await Promise.all([
+      const [storedUserDocument, claimsResult] = await Promise.all([
         getFirestoreDocument('users', firebaseUser.uid),
         firebaseUser.getIdTokenResult(),
       ]);
 
       const resolvedRole = resolveUserRoleFromProfileAndClaims(
-        userDocument?.role,
+        storedUserDocument?.role,
         claimsResult.claims.role
       );
       if (!resolvedRole) {
         if (syncVersion !== authSyncVersion.current) return null;
-        const message = userDocument
+        const message = storedUserDocument
           ? 'Role pada profil akun tidak valid. Akses diblokir; hubungi admin.'
           : 'Profil akun tidak ditemukan dan tidak ada role valid. Akses diblokir; hubungi admin.';
         setState({ user: null, loading: false, error: message });
@@ -99,6 +110,20 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
 
       if (syncVersion !== authSyncVersion.current) return null;
+      let userDocument = storedUserDocument;
+      if (
+        userDocument
+        && firebaseUser.emailVerified
+        && firebaseUser.email
+        && userDocument.email !== firebaseUser.email
+      ) {
+        await firebaseUser.getIdToken(true);
+        await updateFirestoreDocument('users', firebaseUser.uid, {
+          email: firebaseUser.email,
+          updatedAt: serverTimestamp(),
+        });
+        userDocument = { ...userDocument, email: firebaseUser.email };
+      }
       const user = mapFirebaseUserToUser(firebaseUser, resolvedRole, userDocument);
 
       if (typeof window !== 'undefined') {
@@ -172,7 +197,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           firebaseSignUp,
           updateUserProfile: firebaseUpdateUserProfile,
           deleteFirebaseUser: deleteAuthUser,
-          upsertUser,
+          createUserWithUniqueUsername,
         });
 
         const storedRole = await syncUserFromFirestore(firebaseUser);
@@ -247,10 +272,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     async (firebaseUser: FirebaseUser): Promise<UserRole> => {
       setState((prev) => ({ ...prev, loading: true, error: null }));
       try {
-        await upsertUser({
+        await createUserWithUniqueUsername({
           uid: firebaseUser.uid,
           email: firebaseUser.email ?? '',
           displayName: firebaseUser.displayName ?? firebaseUser.email ?? 'Pengguna Google',
+          username: firebaseUser.email?.split('@')[0] ?? '',
           role: 'student',
           isActive: true,
           duplicate: false,
@@ -298,23 +324,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       await firebaseUpdateUserProfile(currentUser, profile.displayName, profile.photoURL);
 
       const role = state.user?.role ?? 'student';
-      const email = currentUser.email ?? state.user?.email ?? '';
-      const userPayload: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'> = {
-        uid: currentUser.uid,
-        email,
+      await updateFirestoreDocument('users', currentUser.uid, {
         displayName: profile.displayName,
-        role,
-        isActive: true,
-        duplicate: false,
         ...(profile.photoURL !== undefined ? { photoURL: profile.photoURL } : {}),
         ...(profile.nickname !== undefined ? { nickname: profile.nickname } : {}),
         ...(profile.gender !== undefined ? { gender: profile.gender } : {}),
         ...(profile.classLevel !== undefined ? { classLevel: profile.classLevel } : {}),
         ...(profile.bio !== undefined ? { bio: profile.bio } : {}),
         ...(profile.avatar !== undefined ? { avatar: profile.avatar } : {}),
-      };
-
-      await upsertUser(userPayload);
+        updatedAt: serverTimestamp(),
+      });
 
       const updatedUser: User = {
         ...(state.user ?? {
@@ -330,11 +349,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }),
         displayName: profile.displayName,
         photoURL: profile.photoURL ?? state.user?.photoURL ?? currentUser.photoURL,
-        nickname: profile.nickname,
-        gender: profile.gender,
-        classLevel: profile.classLevel,
-        bio: profile.bio,
-        avatar: profile.avatar,
+        nickname: profile.nickname ?? state.user?.nickname,
+        gender: profile.gender ?? state.user?.gender,
+        classLevel: profile.classLevel ?? state.user?.classLevel,
+        bio: profile.bio ?? state.user?.bio,
+        avatar: profile.avatar ?? state.user?.avatar,
       } as User;
 
       setState({ user: updatedUser, loading: false, error: null });
@@ -344,6 +363,88 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setState((prev) => ({ ...prev, loading: false, error: errorMessage }));
       throw error;
     }
+  }, [state.user]);
+
+  const updateTeacherAccountProfile = useCallback(async (profile: TeacherAccountProfileUpdate) => {
+    const currentUser = getCurrentUser();
+    if (!currentUser || state.user?.uid !== currentUser.uid || state.user.role !== 'teacher') {
+      throw new Error('Akun guru aktif tidak ditemukan.');
+    }
+
+    const profileUpdate = {
+      ...(profile.displayName !== undefined ? { displayName: profile.displayName } : {}),
+      ...(profile.phoneNumber !== undefined ? { phoneNumber: profile.phoneNumber } : {}),
+      ...(profile.schoolName !== undefined ? { schoolName: profile.schoolName } : {}),
+      ...(profile.nip !== undefined ? { nip: profile.nip } : {}),
+      ...(profile.nuptk !== undefined ? { nuptk: profile.nuptk } : {}),
+      ...(profile.subject !== undefined ? { subject: profile.subject } : {}),
+      ...(profile.classLevel !== undefined
+        ? { classLevel: profile.classLevel ?? deleteField() }
+        : {}),
+      ...(profile.photoURL !== undefined ? { photoURL: profile.photoURL } : {}),
+    };
+    if (profile.username !== undefined) {
+      await updateUserWithReservedUsername(currentUser.uid, profileUpdate, profile.username);
+    } else {
+      await updateFirestoreDocument('users', currentUser.uid, {
+        ...profileUpdate,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const updatedUser: User = {
+      ...state.user,
+      ...profile,
+      classLevel: profile.classLevel === null
+        ? undefined
+        : profile.classLevel ?? state.user.classLevel,
+      email: currentUser.email ?? state.user.email,
+      emailVerified: currentUser.emailVerified,
+    };
+    setState((prev) => ({ ...prev, user: updatedUser, error: null }));
+  }, [state.user]);
+
+  const requestEmailChange = useCallback(async (email: string, password?: string) => {
+    const currentUser = getCurrentUser();
+    if (!currentUser || state.user?.uid !== currentUser.uid || state.user.role !== 'teacher') {
+      throw new Error('Akun guru aktif tidak ditemukan.');
+    }
+    await firebaseRequestEmailChange(currentUser, email, password);
+  }, [state.user]);
+
+  const sendVerificationEmail = useCallback(async () => {
+    const currentUser = getCurrentUser();
+    if (!currentUser || state.user?.uid !== currentUser.uid || state.user.role !== 'teacher') {
+      throw new Error('Akun guru aktif tidak ditemukan.');
+    }
+    await firebaseSendVerificationEmail(currentUser);
+  }, [state.user]);
+
+  const refreshTeacherAuthUser = useCallback(async () => {
+    const currentUser = getCurrentUser();
+    if (!currentUser || state.user?.uid !== currentUser.uid || state.user.role !== 'teacher') {
+      throw new Error('Akun guru aktif tidak ditemukan.');
+    }
+    await firebaseRefreshCurrentUser(currentUser);
+    const [userDocument, claimsResult] = await Promise.all([
+      getFirestoreDocument('users', currentUser.uid),
+      currentUser.getIdTokenResult(),
+    ]);
+    const role = resolveUserRoleFromProfileAndClaims(userDocument?.role, claimsResult.claims.role);
+    if (role !== 'teacher' || !userDocument) {
+      throw new Error('Status akun tidak dapat disinkronkan.');
+    }
+    let updatedDocument = userDocument;
+    if (currentUser.emailVerified && currentUser.email && userDocument.email !== currentUser.email) {
+      await updateFirestoreDocument('users', currentUser.uid, {
+        email: currentUser.email,
+        updatedAt: serverTimestamp(),
+      });
+      updatedDocument = { ...userDocument, email: currentUser.email };
+    }
+
+    const refreshedUser = mapFirebaseUserToUser(currentUser, role, updatedDocument);
+    setState((prev) => ({ ...prev, user: refreshedUser, error: null }));
   }, [state.user]);
 
   const logout = useCallback(async () => {
@@ -403,6 +504,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     logout,
     resetPassword,
     updateUserProfile,
+    updateTeacherAccountProfile,
+    requestEmailChange,
+    sendVerificationEmail,
+    refreshTeacherAuthUser,
     clearError,
   };
 

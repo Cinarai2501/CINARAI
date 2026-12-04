@@ -215,9 +215,17 @@ export default function ProfileEditPage() {
                 Pilih Foto Profil
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={(event) => {
                     const file = event.target.files?.[0] ?? null;
+                    if (file && (
+                      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+                      || file.size > 5 * 1024 * 1024
+                    )) {
+                      showSnackbar('Foto harus JPG, PNG, atau WebP dan maksimal 5 MB.', 'error');
+                      event.target.value = '';
+                      return;
+                    }
                     setProfilePhotoFile(file);
                   }}
                   className="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-[#0F172A] file:mr-4 file:rounded-full file:border-0 file:bg-[#0D9488] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white file:transition hover:file:bg-[#0F766E]"

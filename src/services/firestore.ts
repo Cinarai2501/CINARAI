@@ -10,6 +10,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -26,6 +27,7 @@ import {
   type WithFieldValue,
 } from 'firebase/firestore';
 import { auth, firestore } from '@/lib/firebase/client';
+import { getUsernameCandidates, isValidUsername, normalizeUsername } from '@/lib/auth/username';
 import type { FirestoreCollectionMap, UserDocument } from '@/types/firestore';
 
 const FIRESTORE_LOG_PREFIX = '[DashboardGuruFirestore]';
@@ -419,6 +421,117 @@ export const upsertUser = async (user: Omit<UserDocument, 'id' | 'createdAt' | '
     logFirestoreRequest('upsertUser', 'users', `doc:${user.uid}`, error);
     throw normalizeFirestoreError(error);
   }
+};
+
+export const createUserWithUniqueUsername = async (
+  user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<void> => {
+  const userRef = doc(firestore, 'users', user.uid);
+  const userData = Object.fromEntries(
+    Object.entries(user).filter(([, value]) => value !== undefined)
+  ) as Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>;
+  const preferredUsername = userData.username ?? userData.email.split('@')[0] ?? '';
+
+  await runTransaction(firestore, async (transaction) => {
+    const userSnapshot = await transaction.get(userRef);
+    const existingUser = userSnapshot.data() as UserDocument | undefined;
+    if (existingUser && existingUser.role !== userData.role) {
+      throw new Error('user-profile-role-mismatch');
+    }
+
+    const requestedUsername = existingUser?.username ?? preferredUsername;
+    let selectedUsername: string | null = null;
+    let selectedUsernameOwned = false;
+
+    for (const candidate of getUsernameCandidates(requestedUsername)) {
+      const usernameRef = doc(firestore, 'usernames', candidate);
+      const usernameSnapshot = await transaction.get(usernameRef);
+      const ownerUid = usernameSnapshot.data()?.uid;
+      if (!usernameSnapshot.exists() || ownerUid === user.uid) {
+        selectedUsername = candidate;
+        selectedUsernameOwned = usernameSnapshot.exists();
+        break;
+      }
+    }
+
+    if (!selectedUsername) {
+      throw new Error('username-candidates-exhausted');
+    }
+
+    if (existingUser) {
+      transaction.set(userRef, {
+        ...(existingUser.username === selectedUsername ? {} : { username: selectedUsername }),
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    } else {
+      transaction.set(userRef, {
+        ...userData,
+        username: selectedUsername,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (!selectedUsernameOwned) {
+      transaction.set(doc(firestore, 'usernames', selectedUsername), {
+        uid: user.uid,
+        username: selectedUsername,
+      });
+    }
+  });
+};
+
+export const updateUserWithReservedUsername = async (
+  uid: string,
+  data: UpdateData<UserDocument>,
+  requestedUsername: string
+): Promise<void> => {
+  const normalizedUsername = normalizeUsername(requestedUsername);
+  if (!isValidUsername(normalizedUsername)) {
+    throw new Error('username-invalid');
+  }
+
+  const userRef = doc(firestore, 'users', uid);
+  const newUsernameRef = doc(firestore, 'usernames', normalizedUsername);
+
+  await runTransaction(firestore, async (transaction) => {
+    const userSnapshot = await transaction.get(userRef);
+    if (!userSnapshot.exists()) {
+      throw new Error('user-profile-not-found');
+    }
+
+    const existingUsername = userSnapshot.get('username');
+    const normalizedExistingUsername = typeof existingUsername === 'string'
+      ? normalizeUsername(existingUsername)
+      : null;
+    const oldUsernameRef = normalizedExistingUsername && isValidUsername(normalizedExistingUsername)
+      ? doc(firestore, 'usernames', normalizedExistingUsername)
+      : null;
+    const newUsernameSnapshot = await transaction.get(newUsernameRef);
+    const oldUsernameSnapshot = oldUsernameRef
+      && oldUsernameRef.path !== newUsernameRef.path
+      ? await transaction.get(oldUsernameRef)
+      : null;
+
+    if (newUsernameSnapshot.exists() && newUsernameSnapshot.get('uid') !== uid) {
+      throw new Error('username-already-taken');
+    }
+
+    transaction.update(userRef, {
+      ...data,
+      username: normalizedUsername,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (!newUsernameSnapshot.exists()) {
+      transaction.set(newUsernameRef, {
+        uid,
+        username: normalizedUsername,
+      });
+    }
+    if (oldUsernameRef && oldUsernameSnapshot?.exists() && oldUsernameSnapshot.get('uid') === uid) {
+      transaction.delete(oldUsernameRef);
+    }
+  });
 };
 
 /** Subscribe to a user document in realtime. */

@@ -20,7 +20,7 @@ const createSignUpDeps = (overrides: Partial<Record<string, unknown>> = {}) => {
     firebaseSignUp: overrides.firebaseSignUp as ((email: string, password: string) => Promise<UserCredential>) ?? (async (email: string) => ({ user: makeMockEmailUser(email) as User, providerId: 'password', operationType: 'signIn' } as unknown as UserCredential)),
     updateUserProfile: overrides.updateUserProfile as ((user: User, displayName: string) => Promise<void>) ?? (async () => undefined),
     deleteFirebaseUser: overrides.deleteFirebaseUser as ((user: User) => Promise<void>) ?? (async () => undefined),
-    upsertUser: overrides.upsertUser as ((user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>) ?? (async () => undefined),
+    createUserWithUniqueUsername: overrides.createUserWithUniqueUsername as ((user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>) ?? (async () => undefined),
   } as const;
 };
 
@@ -32,7 +32,7 @@ const createSignInDeps = (overrides: Partial<Record<string, unknown>> = {}) => {
 
 test('signUpUser registers a new email and preserves profile update', async () => {
   let userProfileUpdated = false;
-  let upsertedUser: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'> | null = null;
+  let createdUser: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'> | null = null;
 
   const deps = createSignUpDeps({
     updateUserProfile: async (user: User, displayName: string) => {
@@ -40,8 +40,8 @@ test('signUpUser registers a new email and preserves profile update', async () =
       assert.equal(displayName, 'Nama Baru');
       userProfileUpdated = true;
     },
-    upsertUser: async (user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => {
-      upsertedUser = user;
+    createUserWithUniqueUsername: async (user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => {
+      createdUser = user;
     },
   });
 
@@ -49,7 +49,7 @@ test('signUpUser registers a new email and preserves profile update', async () =
 
   assert.equal(result.email, 'new@example.com');
   assert.equal(userProfileUpdated, true);
-  assert.deepEqual(upsertedUser, {
+  assert.deepEqual(createdUser, {
     uid: 'user-123',
     email: 'new@example.com',
     displayName: 'Test User',
@@ -92,7 +92,7 @@ test('signUpUser rejects when duplicate user document exists', async () => {
 });
 
 test('signUpUser ignores duplicate-check permission errors and registers as a student', async () => {
-  let upsertedUser: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'> | undefined;
+  let createdUser: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'> | undefined;
 
   const deps = createSignUpDeps({
     queryUserDocumentsByEmail: async () => {
@@ -100,23 +100,23 @@ test('signUpUser ignores duplicate-check permission errors and registers as a st
       (error as Error & { code?: string }).code = 'permission-denied';
       throw error;
     },
-    upsertUser: async (user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => {
-      upsertedUser = user;
+    createUserWithUniqueUsername: async (user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => {
+      createdUser = user;
     },
   });
 
   const result = await signUpUser('new@example.com', 'password123', 'Nama Baru', deps);
 
   assert.equal(result.email, 'new@example.com');
-  assert.ok(upsertedUser);
-  assert.equal(upsertedUser.role, 'student');
-  assert.equal(upsertedUser.email, 'new@example.com');
+  assert.ok(createdUser);
+  assert.equal(createdUser.role, 'student');
+  assert.equal(createdUser.email, 'new@example.com');
 });
 
 test('signUpUser removes the auth account when profile creation fails', async () => {
   let deletedUid: string | null = null;
   const deps = createSignUpDeps({
-    upsertUser: async () => {
+    createUserWithUniqueUsername: async () => {
       throw new Error('Firestore unavailable');
     },
     deleteFirebaseUser: async (user: User) => {

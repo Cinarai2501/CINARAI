@@ -31,6 +31,10 @@ export interface UserDocument extends FirestoreBaseDocument {
   bio?: string;
   avatar?: string;
   photoURL?: string;
+  phoneNumber?: string;
+  nip?: string;
+  nuptk?: string;
+  subject?: string;
   role: UserRole;
   schoolName?: string;
   gradeLevel?: number;

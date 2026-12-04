@@ -11,6 +11,12 @@ import {
   signInWithPopup,
   fetchSignInMethodsForEmail,
   GoogleAuthProvider,
+  EmailAuthProvider,
+  verifyBeforeUpdateEmail,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  sendEmailVerification,
+  reload,
   type User,
   type UserCredential,
   type Unsubscribe,
@@ -86,6 +92,61 @@ export const resetPassword = async (email: string): Promise<void> => {
     await sendPasswordResetEmail(auth, email);
   } catch (error) {
     console.error('Reset password error:', error);
+    throw error;
+  }
+};
+
+export const requestEmailChange = async (
+  user: User,
+  newEmail: string,
+  password?: string
+): Promise<void> => {
+  try {
+    await verifyBeforeUpdateEmail(user, newEmail);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== 'auth/requires-recent-login') {
+      console.error('Request email change error:', error);
+      throw error;
+    }
+
+    const providers = user.providerData.map(({ providerId }) => providerId);
+    if (providers.includes(EmailAuthProvider.PROVIDER_ID)) {
+      if (!password) {
+        const passwordRequiredError = new Error('Masukkan password saat ini untuk mengonfirmasi perubahan email.');
+        Object.assign(passwordRequiredError, { code: 'auth/current-password-required' });
+        throw passwordRequiredError;
+      }
+
+      await reauthenticateWithCredential(
+        user,
+        EmailAuthProvider.credential(user.email ?? '', password)
+      );
+    } else if (providers.includes(GoogleAuthProvider.PROVIDER_ID)) {
+      await reauthenticateWithPopup(user, new GoogleAuthProvider());
+    } else {
+      throw new Error('Sesi perlu diperbarui. Silakan keluar dan masuk kembali sebelum mengubah email.');
+    }
+
+    await verifyBeforeUpdateEmail(user, newEmail);
+  }
+};
+
+export const sendVerificationEmail = async (user: User): Promise<void> => {
+  try {
+    await sendEmailVerification(user);
+  } catch (error) {
+    console.error('Send verification email error:', error);
+    throw error;
+  }
+};
+
+export const refreshCurrentUser = async (user: User): Promise<void> => {
+  try {
+    await reload(user);
+    await user.getIdToken(true);
+  } catch (error) {
+    console.error('Refresh authenticated user error:', error);
     throw error;
   }
 };

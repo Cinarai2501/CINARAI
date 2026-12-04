@@ -1,0 +1,37 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function ownsPath(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAllowedImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    match /profile-photos/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if ownsPath(uid)
+        && (request.resource == null || isAllowedImageUpload());
+    }
+
+    match /student-quiz/{uid}/{allPaths=**} {
+      allow read: if ownsPath(uid);
+      allow write: if ownsPath(uid)
+        && (request.resource == null || (
+          request.resource.size <= 5 * 1024 * 1024
+          && request.resource.contentType == 'image/png'
+        ));
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

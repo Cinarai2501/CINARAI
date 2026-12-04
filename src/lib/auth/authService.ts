@@ -10,7 +10,9 @@ export interface AuthSignUpDependencies {
   firebaseSignUp: (email: string, password: string) => Promise<UserCredential>;
   updateUserProfile: (user: User, displayName: string) => Promise<void>;
   deleteFirebaseUser: (user: User) => Promise<void>;
-  upsertUser: (user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  createUserWithUniqueUsername: (
+    user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>
+  ) => Promise<void>;
 }
 
 export interface AuthSignInDependencies {
@@ -61,7 +63,7 @@ export async function signUpUser(
       ...(firebaseUser.photoURL ? { photoURL: firebaseUser.photoURL } : {}),
     };
 
-    await deps.upsertUser(userData);
+    await deps.createUserWithUniqueUsername(userData);
   } catch (profileError) {
     try {
       await deps.deleteFirebaseUser(firebaseUser);

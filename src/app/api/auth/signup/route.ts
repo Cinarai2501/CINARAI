@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth, adminFirestore, adminInitializationError } from '@/lib/firebase/admin';
+import { getUsernameCandidates } from '@/lib/auth/username';
 import type { UserDocument } from '@/types/firestore';
 import debug from '@/lib/debug';
 
@@ -117,14 +118,36 @@ export async function POST(request: NextRequest) {
     };
 
     try {
-      await firestore.collection('users').doc(uid).set(
-        {
+      const userRef = firestore.collection('users').doc(uid);
+      await firestore.runTransaction(async (transaction) => {
+        const existingUser = await transaction.get(userRef);
+        if (existingUser.exists) {
+          throw new Error('USER_PROFILE_ALREADY_EXISTS');
+        }
+
+        let username: string | null = null;
+        for (const candidate of getUsernameCandidates(userData.username ?? '')) {
+          const reservationRef = firestore.collection('usernames').doc(candidate);
+          const reservation = await transaction.get(reservationRef);
+          if (!reservation.exists) {
+            username = candidate;
+            transaction.create(reservationRef, { uid, username: candidate });
+            break;
+          }
+        }
+
+        if (!username) {
+          throw new Error('USERNAME_CANDIDATES_EXHAUSTED');
+        }
+
+        const now = new Date().toISOString();
+        transaction.create(userRef, {
           ...userData,
-          updatedAt: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
-        },
-        { merge: true }
-      );
+          username,
+          updatedAt: now,
+          createdAt: now,
+        });
+      });
     } catch (profileError) {
       try {
         await adminAuth.deleteUser(uid);
@@ -139,6 +162,12 @@ export async function POST(request: NextRequest) {
         uid,
         error: profileError instanceof Error ? profileError.message : String(profileError),
       });
+      if (profileError instanceof Error && profileError.message === 'USERNAME_CANDIDATES_EXHAUSTED') {
+        return NextResponse.json(
+          { error: 'Username tidak dapat dibuat saat ini. Silakan coba kembali.', code: 'USERNAME_UNAVAILABLE' },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
         { error: 'Profil pengguna gagal disimpan; pendaftaran tidak dapat diselesaikan.', code: 'PROFILE_CREATION_FAILED' },
         { status: 500 }

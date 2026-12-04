@@ -12,9 +12,26 @@ export interface User {
   bio?: string;
   avatar?: string;
   photoURL: string | null;
+  phoneNumber?: string;
+  schoolName?: string;
+  nip?: string;
+  nuptk?: string;
+  subject?: string;
   emailVerified: boolean;
   createdAt: Date;
   role: UserRole;
+}
+
+export interface TeacherAccountProfileUpdate {
+  displayName?: string;
+  username?: string;
+  phoneNumber?: string;
+  schoolName?: string;
+  nip?: string;
+  nuptk?: string;
+  subject?: string;
+  classLevel?: User['classLevel'] | null;
+  photoURL?: string;
 }
 
 export interface AuthState {
@@ -40,5 +57,9 @@ export interface AuthContextType extends AuthState {
     bio?: string;
     avatar?: string;
   }) => Promise<void>;
+  updateTeacherAccountProfile: (profile: TeacherAccountProfileUpdate) => Promise<void>;
+  requestEmailChange: (email: string, password?: string) => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  refreshTeacherAuthUser: () => Promise<void>;
   clearError: () => void;
 }
