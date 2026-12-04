@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { useAuth } from '@/hooks/useAuth';
 
 type EnvVars = Record<string, string | undefined>;
@@ -70,7 +70,7 @@ export default function DebugFirebaseClient({ runtimeEnv, localEnv, rulesText }:
     }
 
     try {
-      await setDoc(doc(firestore, 'reflection', 'debug_test'), {
+      await setDoc(doc(getFirebaseFirestore(), 'reflection', 'debug_test'), {
         userId: user.uid,
         createdAt: serverTimestamp(),
         test: true,
@@ -95,7 +95,7 @@ export default function DebugFirebaseClient({ runtimeEnv, localEnv, rulesText }:
 
   const handleReflectionRead = async () => {
     try {
-      const snapshot = await getDoc(doc(firestore, 'reflection', 'debug_test'));
+      const snapshot = await getDoc(doc(getFirebaseFirestore(), 'reflection', 'debug_test'));
       if (snapshot.exists()) {
         setReflectionReadResult(buildTestResult('success', '✅ SUCCESS', {
           path: reflectionPath,
@@ -130,7 +130,7 @@ export default function DebugFirebaseClient({ runtimeEnv, localEnv, rulesText }:
     }
 
     try {
-      await setDoc(doc(firestore, 'users', user.uid, 'progress', 'debug'), {
+      await setDoc(doc(getFirebaseFirestore(), 'users', user.uid, 'progress', 'debug'), {
         userId: user.uid,
         createdAt: serverTimestamp(),
         test: true,

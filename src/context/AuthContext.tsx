@@ -161,27 +161,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // Subscribe to auth changes on mount
   useEffect(() => {
-    const unsubscribe = subscribeToAuthChanges((firebaseUser) => {
-      if (firebaseUser) {
-        void syncUserFromFirestore(firebaseUser);
-      } else {
-        authSyncVersion.current += 1;
-        if (typeof window !== 'undefined') {
-          window.__cinaraiAuthDebug = {
-            ...(window.__cinaraiAuthDebug ?? {}),
-            uid: undefined,
-            role: undefined,
-          };
+    let unsubscribe: (() => void) | undefined;
+    try {
+      unsubscribe = subscribeToAuthChanges((firebaseUser) => {
+        if (firebaseUser) {
+          void syncUserFromFirestore(firebaseUser);
+        } else {
+          authSyncVersion.current += 1;
+          if (typeof window !== 'undefined') {
+            window.__cinaraiAuthDebug = {
+              ...(window.__cinaraiAuthDebug ?? {}),
+              uid: undefined,
+              role: undefined,
+            };
+          }
+          setState({
+            user: null,
+            loading: false,
+            error: null,
+          });
         }
-        setState({
-          user: null,
-          loading: false,
-          error: null,
-        });
-      }
-    });
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error
+        ? error.message
+        : 'Firebase authentication could not be initialized.';
+      console.error('Firebase authentication could not be initialized:', error);
+      setState({ user: null, loading: false, error: errorMessage });
+    }
 
-    return () => unsubscribe();
+    return () => unsubscribe?.();
   }, [syncUserFromFirestore]);
 
   const signUp = useCallback(

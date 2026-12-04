@@ -19,7 +19,7 @@ import {
 } from 'firebase/firestore';
 import DashboardPage from '@/components/dashboard/DashboardPage';
 import { useAuth } from '@/hooks/useAuth';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 
 type Message = {
   id: string;
@@ -120,7 +120,7 @@ export default function DashboardSiswaAiTutorPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-  const getChatCollection = (uid: string) => collection(firestore, 'users', uid, 'aiTutorChats');
+  const getChatCollection = (uid: string) => collection(getFirebaseFirestore(), 'users', uid, 'aiTutorChats');
 
   const loadChatHistory = useCallback(async () => {
     if (!user?.uid) {

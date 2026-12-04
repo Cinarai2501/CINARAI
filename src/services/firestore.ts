@@ -26,7 +26,7 @@ import {
   type WhereFilterOp,
   type WithFieldValue,
 } from 'firebase/firestore';
-import { auth, firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { getUsernameCandidates, isValidUsername, normalizeUsername } from '@/lib/auth/username';
 import type { FirestoreCollectionMap, UserDocument } from '@/types/firestore';
 
@@ -127,11 +127,11 @@ const firestoreConverter = <TDocument extends DocumentData>(): FirestoreDataConv
 
 const getFirestoreDebugContext = () => {
   if (typeof window === 'undefined') {
-    return { uid: auth.currentUser?.uid ?? 'anonymous', role: 'unknown', route: '/' };
+    return { uid: 'anonymous', role: 'unknown', route: '/' };
   }
 
   return {
-    uid: auth.currentUser?.uid ?? window.__cinaraiAuthDebug?.uid ?? 'anonymous',
+    uid: window.__cinaraiAuthDebug?.uid ?? 'anonymous',
     role: window.__cinaraiAuthDebug?.role ?? 'unknown',
     route: window.__cinaraiAuthDebug?.route ?? window.location.pathname,
   };
@@ -206,7 +206,7 @@ function logFirstPermissionDenied(
 const getTypedCollection = <TCollectionName extends FirestoreCollectionName>(
   collectionName: TCollectionName
 ) => {
-  return collection(firestore, collectionName).withConverter(
+  return collection(getFirebaseFirestore(), collectionName).withConverter(
     firestoreConverter<FirestoreCollectionMap[TCollectionName]>()
   );
 };
@@ -215,7 +215,7 @@ const getTypedDoc = <TCollectionName extends FirestoreCollectionName>(
   collectionName: TCollectionName,
   docId: string
 ) => {
-  return doc(firestore, collectionName, docId).withConverter(
+  return doc(getFirebaseFirestore(), collectionName, docId).withConverter(
     firestoreConverter<FirestoreCollectionMap[TCollectionName]>()
   );
 };
@@ -426,13 +426,13 @@ export const upsertUser = async (user: Omit<UserDocument, 'id' | 'createdAt' | '
 export const createUserWithUniqueUsername = async (
   user: Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>
 ): Promise<void> => {
-  const userRef = doc(firestore, 'users', user.uid);
+  const userRef = doc(getFirebaseFirestore(), 'users', user.uid);
   const userData = Object.fromEntries(
     Object.entries(user).filter(([, value]) => value !== undefined)
   ) as Omit<UserDocument, 'id' | 'createdAt' | 'updatedAt'>;
   const preferredUsername = userData.username ?? userData.email.split('@')[0] ?? '';
 
-  await runTransaction(firestore, async (transaction) => {
+  await runTransaction(getFirebaseFirestore(), async (transaction) => {
     const userSnapshot = await transaction.get(userRef);
     const existingUser = userSnapshot.data() as UserDocument | undefined;
     if (existingUser && existingUser.role !== userData.role) {
@@ -444,7 +444,7 @@ export const createUserWithUniqueUsername = async (
     let selectedUsernameOwned = false;
 
     for (const candidate of getUsernameCandidates(requestedUsername)) {
-      const usernameRef = doc(firestore, 'usernames', candidate);
+      const usernameRef = doc(getFirebaseFirestore(), 'usernames', candidate);
       const usernameSnapshot = await transaction.get(usernameRef);
       const ownerUid = usernameSnapshot.data()?.uid;
       if (!usernameSnapshot.exists() || ownerUid === user.uid) {
@@ -472,7 +472,7 @@ export const createUserWithUniqueUsername = async (
     }
 
     if (!selectedUsernameOwned) {
-      transaction.set(doc(firestore, 'usernames', selectedUsername), {
+      transaction.set(doc(getFirebaseFirestore(), 'usernames', selectedUsername), {
         uid: user.uid,
         username: selectedUsername,
       });
@@ -490,10 +490,10 @@ export const updateUserWithReservedUsername = async (
     throw new Error('username-invalid');
   }
 
-  const userRef = doc(firestore, 'users', uid);
-  const newUsernameRef = doc(firestore, 'usernames', normalizedUsername);
+  const userRef = doc(getFirebaseFirestore(), 'users', uid);
+  const newUsernameRef = doc(getFirebaseFirestore(), 'usernames', normalizedUsername);
 
-  await runTransaction(firestore, async (transaction) => {
+  await runTransaction(getFirebaseFirestore(), async (transaction) => {
     const userSnapshot = await transaction.get(userRef);
     if (!userSnapshot.exists()) {
       throw new Error('user-profile-not-found');
@@ -504,7 +504,7 @@ export const updateUserWithReservedUsername = async (
       ? normalizeUsername(existingUsername)
       : null;
     const oldUsernameRef = normalizedExistingUsername && isValidUsername(normalizedExistingUsername)
-      ? doc(firestore, 'usernames', normalizedExistingUsername)
+      ? doc(getFirebaseFirestore(), 'usernames', normalizedExistingUsername)
       : null;
     const newUsernameSnapshot = await transaction.get(newUsernameRef);
     const oldUsernameSnapshot = oldUsernameRef

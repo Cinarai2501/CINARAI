@@ -6,6 +6,7 @@ import {
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
+  type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
@@ -43,7 +44,7 @@ beforeEach(async () => {
 });
 
 async function seedDashboardData() {
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+  await testEnvironment.withSecurityRulesDisabled(async (context: RulesTestContext) => {
     const db = context.firestore();
     const now = Timestamp.fromDate(new Date('2026-10-19T00:00:00.000Z'));
     await Promise.all([
@@ -161,7 +162,7 @@ test('a teacher claim without a trusted profile cannot read dashboard data', asy
 });
 
 test('a profile with an invalid role cannot read dashboard data as a teacher', async () => {
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+  await testEnvironment.withSecurityRulesDisabled(async (context: RulesTestContext) => {
     await setDoc(doc(context.firestore(), 'users', 'invalid-role-user'), {
       uid: 'invalid-role-user',
       role: 'instructor',
@@ -253,7 +254,7 @@ test('a user can update allowed profile fields but cannot change protected accou
 });
 
 test('username reservations cannot be stolen, reassigned, or released without an atomic profile update', async () => {
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+  await testEnvironment.withSecurityRulesDisabled(async (context: RulesTestContext) => {
     const db = context.firestore();
     await setDoc(doc(db, 'users', 'owner-1'), {
       uid: 'owner-1',
@@ -317,7 +318,7 @@ test('concurrent users cannot reserve the same username', async () => {
   ]);
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
   const owner = results[0].status === 'fulfilled' ? 'race-user-1' : 'race-user-2';
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+  await testEnvironment.withSecurityRulesDisabled(async (context: RulesTestContext) => {
     assert.equal(
       (await getDoc(doc(context.firestore(), 'usernames', 'shared.name'))).get('uid'),
       owner

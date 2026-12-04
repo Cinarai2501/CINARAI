@@ -6,6 +6,7 @@ import {
   assertFails,
   assertSucceeds,
   initializeTestEnvironment,
+  type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
@@ -44,7 +45,7 @@ beforeEach(async () => {
 });
 
 async function seedFixtures() {
-  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+  await testEnvironment.withSecurityRulesDisabled(async (context: RulesTestContext) => {
     const db = context.firestore();
     const timestamp = Timestamp.fromDate(new Date('2026-10-28T00:00:00.000Z'));
     const fixtures = [

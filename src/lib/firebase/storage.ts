@@ -9,7 +9,7 @@ import {
   listAll,
   getBytes,
 } from 'firebase/storage';
-import { storage } from './client';
+import { FirebaseClientInitializationError, getFirebaseStorage } from './client';
 
 export const uploadFile = async (
   path: string,
@@ -17,7 +17,7 @@ export const uploadFile = async (
   metadata?: Parameters<typeof uploadBytes>[2]
 ): Promise<string> => {
   try {
-    const storageRef = ref(storage, path);
+    const storageRef = ref(getFirebaseStorage(), path);
     const snapshot = await uploadBytes(storageRef, file, metadata);
     return await getDownloadURL(snapshot.ref);
   } catch (error) {
@@ -32,7 +32,7 @@ export const uploadStringData = async (
   format: 'raw' | 'base64' | 'data_url' | 'base64url' = 'raw'
 ): Promise<string> => {
   try {
-    const storageRef = ref(storage, path);
+    const storageRef = ref(getFirebaseStorage(), path);
     const snapshot = await fbUploadString(storageRef, data, format);
     return await getDownloadURL(snapshot.ref);
   } catch (error) {
@@ -43,7 +43,7 @@ export const uploadStringData = async (
 
 export const getFileUrl = async (path: string): Promise<string> => {
   try {
-    return await getDownloadURL(ref(storage, path));
+    return await getDownloadURL(ref(getFirebaseStorage(), path));
   } catch (error) {
     console.error('Error getting file URL:', error);
     throw error;
@@ -52,7 +52,7 @@ export const getFileUrl = async (path: string): Promise<string> => {
 
 export const downloadFile = async (path: string): Promise<ArrayBuffer> => {
   try {
-    return await getBytes(ref(storage, path));
+    return await getBytes(ref(getFirebaseStorage(), path));
   } catch (error) {
     console.error('Error downloading file:', error);
     throw error;
@@ -61,7 +61,7 @@ export const downloadFile = async (path: string): Promise<ArrayBuffer> => {
 
 export const deleteFile = async (path: string): Promise<void> => {
   try {
-    await deleteObject(ref(storage, path));
+    await deleteObject(ref(getFirebaseStorage(), path));
   } catch (error) {
     console.error('Error deleting file:', error);
     throw error;
@@ -70,7 +70,7 @@ export const deleteFile = async (path: string): Promise<void> => {
 
 export const listFiles = async (path: string): Promise<string[]> => {
   try {
-    const result = await listAll(ref(storage, path));
+    const result = await listAll(ref(getFirebaseStorage(), path));
     return await Promise.all(result.items.map((itemRef) => getDownloadURL(itemRef)));
   } catch (error) {
     console.error('Error listing files:', error);
@@ -82,7 +82,8 @@ export const fileExists = async (path: string): Promise<boolean> => {
   try {
     await getFileUrl(path);
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof FirebaseClientInitializationError) throw error;
     return false;
   }
 };

@@ -1,7 +1,7 @@
 'use client';
 
 import { doc, getDoc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe, collection, type QuerySnapshot, type DocumentData } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { debug } from '@/lib/debug';
 import { getAllComics } from '@/lib/comicRepository';
 import { deleteFirestoreDocument, queryFirestoreCollection } from '@/services/firestore';
@@ -235,11 +235,11 @@ function comicDocId(comicId: number) {
 }
 
 function progressDocRef(userId: string, comicId: number) {
-  return doc(firestore, 'users', userId, 'progress', comicDocId(comicId));
+  return doc(getFirebaseFirestore(), 'users', userId, 'progress', comicDocId(comicId));
 }
 
 function cinaraiEvaluationDocRef(userId: string) {
-  return doc(firestore, 'users', userId, 'progress', 'evaluation-cinarai');
+  return doc(getFirebaseFirestore(), 'users', userId, 'progress', 'evaluation-cinarai');
 }
 
 export async function loadCinaraiEvaluationProgress(userId: string) {
@@ -449,7 +449,7 @@ export function subscribeToComicProgress(userId: string, comicId: number, cb: (s
 export function subscribeToAllComicProgress(userId: string, cb: (states: ComicProgressState[]) => void, onError?: (e: Error) => void): Unsubscribe {
   // Subscribe to the entire progress collection under user
   return onSnapshot(
-    collection(firestore, 'users', userId, 'progress'),
+    collection(getFirebaseFirestore(), 'users', userId, 'progress'),
     (snap: QuerySnapshot<DocumentData>) => {
       const docs = snap.docs ?? [];
       const states = docs

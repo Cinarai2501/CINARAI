@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { RoleProtectedRoute } from '@/components/auth/RoleProtectedRoute';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { generateStudentInsight, type StudentInsightResponse } from '@/lib/ai/service';
 import { getAllComics } from '@/lib/comicRepository';
 import { SINTAKS } from '@/types/progress';
@@ -70,7 +70,7 @@ export default function StudentDetailPage() {
       setState((current) => ({ ...current, loading: true, error: null }));
 
       try {
-        const studentRef = doc(firestore, 'users', studentId);
+        const studentRef = doc(getFirebaseFirestore(), 'users', studentId);
 
         // Query only the documents we need to avoid reading whole collections.
         const [
@@ -81,7 +81,7 @@ export default function StudentDetailPage() {
           activityResult,
         ] = await Promise.allSettled([
           getDoc(studentRef),
-          getDocs(collection(firestore, 'users', studentId, 'progress')),
+          getDocs(collection(getFirebaseFirestore(), 'users', studentId, 'progress')),
           // reflections where userId === studentId
           queryFirestoreCollection('reflection', { filters: [{ field: 'userId', operator: '==', value: studentId }] }),
           // reflections where studentId === studentId

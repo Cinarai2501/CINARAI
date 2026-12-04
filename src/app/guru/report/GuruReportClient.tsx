@@ -6,7 +6,7 @@ import { RoleProtectedRoute } from '@/components/auth/RoleProtectedRoute';
 import { useAuth } from '@/hooks/useAuth';
 import { getAllComics } from '@/lib/comicRepository';
 import { collection, getDocs } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { normalizeStudentDocuments } from '@/app/dashboard/guru/services/studentNormalization';
 import type { ActivityDocument, ComicProgressDocument, ReflectionDocument, UserDocument } from '@/types/firestore';
 import {
@@ -50,9 +50,9 @@ export default function GuruReportClient() {
 
       try {
         const [studentsSnapshot, reflectionSnapshot, activitySnapshot] = await Promise.all([
-          getDocs(collection(firestore, 'users')),
-          getDocs(collection(firestore, 'reflection')),
-          getDocs(collection(firestore, 'activity')),
+          getDocs(collection(getFirebaseFirestore(), 'users')),
+          getDocs(collection(getFirebaseFirestore(), 'reflection')),
+          getDocs(collection(getFirebaseFirestore(), 'activity')),
         ]);
 
         if (!active) return;
@@ -70,7 +70,7 @@ export default function GuruReportClient() {
           .map((documentSnapshot) => ({ id: documentSnapshot.id, ...documentSnapshot.data() } as ActivityDocument));
 
         const progressSnapshots = await Promise.all(
-          students.map((student) => getDocs(collection(firestore, 'users', student.uid, 'progress')))
+          students.map((student) => getDocs(collection(getFirebaseFirestore(), 'users', student.uid, 'progress')))
         );
 
         const guruRows: GuruReportRow[] = students.flatMap((student, index) => {

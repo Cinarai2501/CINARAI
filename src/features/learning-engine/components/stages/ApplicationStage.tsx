@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { debug } from '@/lib/debug';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { loadComicProgress, saveComicProgress } from '@/services/comicProgress';
 import { useLearningEngine } from '../../hooks/useLearningEngine';
@@ -205,7 +205,7 @@ export default function ApplicationStage() {
     }
 
     try {
-      await addDoc(collection(firestore, 'application_activity'), {
+      await addDoc(collection(getFirebaseFirestore(), 'application_activity'), {
         ...payload,
         timestamp: serverTimestamp(),
         localTimestamp: localPayload.timestamp,

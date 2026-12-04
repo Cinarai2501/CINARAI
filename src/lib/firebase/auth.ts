@@ -21,14 +21,14 @@ import {
   type UserCredential,
   type Unsubscribe,
 } from 'firebase/auth';
-import { auth } from './client';
+import { FirebaseClientInitializationError, getFirebaseAuth } from './client';
 
 export const signUp = async (
   email: string,
   password: string
 ): Promise<UserCredential> => {
   try {
-    return await createUserWithEmailAndPassword(auth, email, password);
+    return await createUserWithEmailAndPassword(getFirebaseAuth(), email, password);
   } catch (error) {
     console.error('Sign up error:', error);
     throw error;
@@ -37,7 +37,7 @@ export const signUp = async (
 
 export const getSignInMethods = async (email: string): Promise<string[]> => {
   try {
-    return await fetchSignInMethodsForEmail(auth, email);
+    return await fetchSignInMethodsForEmail(getFirebaseAuth(), email);
   } catch (error) {
     console.error('Fetch sign-in methods error:', error);
     throw error;
@@ -58,7 +58,7 @@ export const signIn = async (
   password: string
 ): Promise<UserCredential> => {
   try {
-    return await signInWithEmailAndPassword(auth, email, password);
+    return await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
   } catch (error) {
     console.error('Sign in error:', error);
     throw error;
@@ -67,7 +67,7 @@ export const signIn = async (
 
 export const logout = async (): Promise<void> => {
   try {
-    await signOut(auth);
+    await signOut(getFirebaseAuth());
   } catch (error) {
     console.error('Sign out error:', error);
     throw error;
@@ -89,7 +89,7 @@ export const updateUserProfile = async (
 
 export const resetPassword = async (email: string): Promise<void> => {
   try {
-    await sendPasswordResetEmail(auth, email);
+    await sendPasswordResetEmail(getFirebaseAuth(), email);
   } catch (error) {
     console.error('Reset password error:', error);
     throw error;
@@ -154,7 +154,7 @@ export const refreshCurrentUser = async (user: User): Promise<void> => {
 export const signInWithGoogle = async (): Promise<UserCredential> => {
   try {
     const provider = new GoogleAuthProvider();
-    return await signInWithPopup(auth, provider);
+    return await signInWithPopup(getFirebaseAuth(), provider);
   } catch (error) {
     console.error('Google sign in error:', error);
     throw error;
@@ -164,19 +164,20 @@ export const signInWithGoogle = async (): Promise<UserCredential> => {
 export const subscribeToAuthChanges = (
   callback: (user: User | null) => void
 ): Unsubscribe => {
-  return onAuthStateChanged(auth, callback);
+  return onAuthStateChanged(getFirebaseAuth(), callback);
 };
 
 export const getCurrentUser = (): User | null => {
-  return auth.currentUser;
+  return getFirebaseAuth().currentUser;
 };
 
 export const getUserToken = async (): Promise<string | null> => {
   try {
-    const user = auth.currentUser;
+    const user = getFirebaseAuth().currentUser;
     if (!user) return null;
     return await user.getIdToken();
   } catch (error) {
+    if (error instanceof FirebaseClientInitializationError) throw error;
     console.error('Get user token error:', error);
     return null;
   }

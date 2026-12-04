@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import type { DashboardSummary } from '../types';
 
@@ -75,6 +76,80 @@ export function GuruHeader({ summary, loading, dataUnavailable, onLogout }: Prop
             </>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+interface TeacherScreenHeaderProps {
+  onBack: () => void;
+  eyebrow?: string;
+  title: string;
+  titleId: string;
+  subtitle?: string;
+  icon?: ReactNode;
+}
+
+export function TeacherScreenHeader({
+  onBack,
+  eyebrow,
+  title,
+  titleId,
+  subtitle,
+  icon,
+}: TeacherScreenHeaderProps) {
+  return (
+    <div className="relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-800 to-blue-900 px-4 py-5 text-white sm:px-6 sm:py-6">
+      <div className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10" />
+      <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-blue-400/20" />
+
+      <div className="relative flex items-start gap-3 sm:gap-4">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Kembali"
+          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:h-11 sm:w-11"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="h-5 w-5"
+          >
+            <path
+              d="M15 18l-6-6 6-6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+
+        <div className="min-w-0 flex-1 pt-0.5">
+          {eyebrow && (
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-200 sm:text-xs">
+              {eyebrow}
+            </p>
+          )}
+          <h2 id={titleId} className="text-xl font-black leading-tight sm:text-2xl">
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="mt-1 text-sm leading-relaxed text-blue-100 sm:text-base">
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        {icon && (
+          <div
+            aria-hidden="true"
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15 text-white sm:h-12 sm:w-12"
+          >
+            {icon}
+          </div>
+        )}
       </div>
     </div>
   );

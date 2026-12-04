@@ -1,7 +1,10 @@
 'use client';
 
 import { deleteField, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import {
+  FirebaseClientInitializationError,
+  getFirebaseFirestore,
+} from '@/lib/firebase/client';
 import type { ProgressDocument } from '@/types/firestore';
 import { BANGUN_RUANG_MODULE } from './module';
 
@@ -20,7 +23,7 @@ type CachedProgress = ProgressValues & { pending: boolean };
 const writeQueues = new Map<string, Promise<void>>();
 
 function progressRef(userId: string) {
-  return doc(firestore, 'users', userId, 'learning-module-progress', BANGUN_RUANG_MODULE.id);
+  return doc(getFirebaseFirestore(), 'users', userId, 'learning-module-progress', BANGUN_RUANG_MODULE.id);
 }
 
 function localProgressKey(userId: string) {
@@ -80,7 +83,8 @@ export async function getLearningModuleProgress(userId: string): Promise<Learnin
     const progress = { completedItems: stored.completedItems, totalItems: stored.totalItems, status };
     writeLocalProgress(userId, progress, false);
     return { ...stored, status };
-  } catch {
+  } catch (error) {
+    if (error instanceof FirebaseClientInitializationError) throw error;
     return cached ? localProgressDocument(userId, cached) : null;
   }
 }

@@ -93,10 +93,21 @@ function invalidArgument<T>(message: string): GuruDataResult<T> {
 }
 
 async function getAuthenticatedFirebaseClient(): Promise<FirebaseClientState> {
+  let clientModule: typeof import('@/lib/firebase/client') | undefined;
   try {
-    const client = await import('@/lib/firebase/client');
-    return client.auth.currentUser ? { firestore: client.firestore } : null;
+    clientModule = await import('@/lib/firebase/client');
+    return clientModule.getFirebaseAuth().currentUser
+      ? { firestore: clientModule.getFirebaseFirestore() }
+      : null;
   } catch (error) {
+    if (clientModule && error instanceof clientModule.FirebaseClientInitializationError) {
+      return {
+        error: {
+          code: 'firebase-client-initialization',
+          message: error.message,
+        },
+      };
+    }
     return { error: failureFrom(error) };
   }
 }

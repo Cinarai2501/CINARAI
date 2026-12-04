@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { doc, getDoc } from 'firebase/firestore';
 import { useAuth } from '@/hooks/useAuth';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import { getComicById } from '@/lib/comicRepository';
 import type { Comic } from '@/types/comic';
 import type { ComicProgressDocument } from '@/types/firestore';
@@ -32,7 +32,7 @@ export default function ReportClient() {
     const comicData = getComicById(comicId);
     setComic(comicData ?? null);
 
-    const ref = doc(firestore, 'users', user.uid, 'progress', `comic-${comicId}`);
+    const ref = doc(getFirebaseFirestore(), 'users', user.uid, 'progress', `comic-${comicId}`);
     void getDoc(ref)
       .then((snap) => {
         if (!snap.exists()) {

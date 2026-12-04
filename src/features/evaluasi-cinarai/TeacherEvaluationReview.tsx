@@ -3,7 +3,7 @@
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import type { CinaraiChallengeId, CinaraiEvaluationProgress, CinaraiEvaluationScores } from '@/types/evaluation';
 import { CHALLENGES, getEvaluationScore, RUBRIC_LEVELS } from './evaluationModel';
 
@@ -75,7 +75,7 @@ export default function TeacherEvaluationReview({
     setSaveState('saving');
     setErrorMessage('');
     try {
-      await updateDoc(doc(firestore, 'users', studentId, 'progress', 'evaluation-cinarai'), {
+      await updateDoc(doc(getFirebaseFirestore(), 'users', studentId, 'progress', 'evaluation-cinarai'), {
         'evaluationCinarai.grading': {
           status: 'graded',
           challengeScores: scores,

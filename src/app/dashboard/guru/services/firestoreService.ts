@@ -11,7 +11,7 @@ import {
   type Query,
   type QuerySnapshot,
 } from 'firebase/firestore';
-import { firestore } from '@/lib/firebase/client';
+import { getFirebaseFirestore } from '@/lib/firebase/client';
 import type { ComicDocument, ComicProgressDocument, UserDocument } from '@/types/firestore';
 import {
   createFirestoreOperationFailure,
@@ -90,7 +90,7 @@ export function subscribeRecentGuruActivities(
     timestampField: string,
     createActivity: (id: string, data: Record<string, unknown>) => GuruRecentActivity
   ) => subscribeWithDiagnostics(
-    query(collection(firestore, collectionName), orderBy(timestampField, 'desc'), limit(20)),
+    query(collection(getFirebaseFirestore(), collectionName), orderBy(timestampField, 'desc'), limit(20)),
     `subscribeRecentGuruActivities.${source}`,
     collectionName,
     'useGuruDashboard',
@@ -147,7 +147,7 @@ export function subscribeStudents(
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
   const q = query(
-    collection(firestore, 'users'),
+    collection(getFirebaseFirestore(), 'users'),
     where('role', '==', 'student'),
     orderBy('displayName', 'asc')
   );
@@ -171,7 +171,7 @@ export function subscribeComics(
   onError: (failure: FirestoreOperationFailure) => void,
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
-  const q = query(collection(firestore, 'comics'), orderBy('order', 'asc'));
+  const q = query(collection(getFirebaseFirestore(), 'comics'), orderBy('order', 'asc'));
   return subscribeWithDiagnostics(
     q,
     'subscribeComics',
@@ -184,7 +184,7 @@ export function subscribeComics(
 }
 
 export async function fetchStudentProgress(uid: string): Promise<ComicProgressDocument[]> {
-  const snap = await getDocs(collection(firestore, 'users', uid, 'progress'));
+  const snap = await getDocs(collection(getFirebaseFirestore(), 'users', uid, 'progress'));
   return snap.docs.map((d) => ({ id: d.id, userId: uid, ...d.data() } as ComicProgressDocument));
 }
 
@@ -208,7 +208,7 @@ export function subscribeStudentProgress(
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
   return subscribeWithDiagnostics(
-    collection(firestore, 'users', uid, 'progress'),
+    collection(getFirebaseFirestore(), 'users', uid, 'progress'),
     'subscribeStudentProgress',
     'users/{uid}/progress',
     context,
@@ -225,7 +225,7 @@ export function subscribeStudentDoc(
   onError: (failure: FirestoreOperationFailure) => void,
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
-  const q = query(collection(firestore, 'users'), where('uid', '==', uid));
+  const q = query(collection(getFirebaseFirestore(), 'users'), where('uid', '==', uid));
   return subscribeWithDiagnostics(
     q,
     'subscribeStudentDoc',
@@ -255,8 +255,8 @@ export function subscribeStudentReflections(
     const merged = new Map([...byStudentId, ...byUserId]);
     onData(Array.from(merged.values()));
   };
-  const userQuery = query(collection(firestore, 'reflection'), where('userId', '==', uid));
-  const studentQuery = query(collection(firestore, 'reflection'), where('studentId', '==', uid));
+  const userQuery = query(collection(getFirebaseFirestore(), 'reflection'), where('userId', '==', uid));
+  const studentQuery = query(collection(getFirebaseFirestore(), 'reflection'), where('studentId', '==', uid));
   const unsubscribeUser = subscribeWithDiagnostics(
     userQuery,
     'subscribeStudentReflections.userId',
@@ -297,7 +297,7 @@ export function subscribeStudentActivities(
   onError: (failure: FirestoreOperationFailure) => void,
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
-  const q = query(collection(firestore, 'activity'), where('userId', '==', uid));
+  const q = query(collection(getFirebaseFirestore(), 'activity'), where('userId', '==', uid));
   return subscribeWithDiagnostics(
     q,
     'subscribeStudentActivities',
@@ -315,7 +315,7 @@ export function subscribeStudentApplicationActivities(
   onError: (failure: FirestoreOperationFailure) => void,
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
-  const q = query(collection(firestore, 'application_activity'), where('userId', '==', uid));
+  const q = query(collection(getFirebaseFirestore(), 'application_activity'), where('userId', '==', uid));
   return subscribeWithDiagnostics(
     q,
     'subscribeStudentApplicationActivities',
@@ -333,7 +333,7 @@ export function subscribeStudentIdentificationAnswers(
   onError: (failure: FirestoreOperationFailure) => void,
   onRecovered?: (operation: string) => void
 ): Unsubscribe {
-  const q = query(collection(firestore, 'identification_answers'), where('userId', '==', uid));
+  const q = query(collection(getFirebaseFirestore(), 'identification_answers'), where('userId', '==', uid));
   return subscribeWithDiagnostics(
     q,
     'subscribeStudentIdentificationAnswers',
@@ -347,7 +347,7 @@ export function subscribeStudentIdentificationAnswers(
 
 export async function fetchStudentReflections(uid: string) {
   const q = query(
-    collection(firestore, 'reflection'),
+    collection(getFirebaseFirestore(), 'reflection'),
     where('userId', '==', uid),
     orderBy('createdAt', 'desc')
   );
@@ -357,7 +357,7 @@ export async function fetchStudentReflections(uid: string) {
 
 export async function fetchStudentActivities(uid: string) {
   const q = query(
-    collection(firestore, 'activity'),
+    collection(getFirebaseFirestore(), 'activity'),
     where('userId', '==', uid),
     orderBy('occurredAt', 'desc')
   );
@@ -367,7 +367,7 @@ export async function fetchStudentActivities(uid: string) {
 
 export async function fetchStudentDoc(uid: string): Promise<UserDocument | null> {
   const snap = await getDocs(
-    query(collection(firestore, 'users'), where('uid', '==', uid))
+    query(collection(getFirebaseFirestore(), 'users'), where('uid', '==', uid))
   );
   if (snap.empty) return null;
   const d = snap.docs[0];

@@ -1,27 +1,86 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import { validateClientEnv } from '@/lib/env.client';
+import { getApps, initializeApp, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
-validateClientEnv();
+export class FirebaseClientInitializationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FirebaseClientInitializationError';
+  }
+}
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? '',
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? '',
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? '',
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ?? '',
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '',
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID ?? '',
-  ...(process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
-    ? { databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL }
-    : {}),
+type FirebaseClientEnvironment = {
+  NEXT_PUBLIC_FIREBASE_API_KEY: string | undefined;
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: string | undefined;
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: string | undefined;
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: string | undefined;
+  NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: string | undefined;
+  NEXT_PUBLIC_FIREBASE_APP_ID: string | undefined;
 };
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+type CompleteFirebaseClientEnvironment = {
+  [Key in keyof FirebaseClientEnvironment]: string;
+};
 
-export const auth = getAuth(app);
-export const firestore = getFirestore(app);
-export const storage = getStorage(app);
+function isCompleteFirebaseClientEnvironment(
+  environment: FirebaseClientEnvironment
+): environment is CompleteFirebaseClientEnvironment {
+  return Object.values(environment).every((value) => typeof value === 'string' && value.trim().length > 0);
+}
 
-export default firebaseConfig;
+function getFirebaseConfig(): FirebaseOptions {
+  const environment: FirebaseClientEnvironment = {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  };
+
+  if (!isCompleteFirebaseClientEnvironment(environment)) {
+    const missing = Object.entries(environment)
+      .filter(([, value]) => typeof value !== 'string' || value.trim().length === 0)
+      .map(([name]) => name);
+    throw new FirebaseClientInitializationError(
+      `Firebase Client configuration is missing required environment variables: ${missing.join(', ')}`
+    );
+  }
+
+  return {
+    apiKey: environment.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: environment.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: environment.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: environment.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: environment.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+    appId: environment.NEXT_PUBLIC_FIREBASE_APP_ID,
+    ...(process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
+      ? { databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL }
+      : {}),
+  };
+}
+
+export function getFirebaseApp(): FirebaseApp {
+  if (typeof window === 'undefined') {
+    throw new FirebaseClientInitializationError(
+      'Firebase Client services can only be initialized in the browser.'
+    );
+  }
+
+  const config = getFirebaseConfig();
+  const existingApp = getApps().find((app) => app.name === '[DEFAULT]');
+  return existingApp ?? initializeApp(config);
+}
+
+export function getFirebaseAuth(): Auth {
+  return getAuth(getFirebaseApp());
+}
+
+export function getFirebaseFirestore(): Firestore {
+  return getFirestore(getFirebaseApp());
+}
+
+export function getFirebaseStorage(): FirebaseStorage {
+  return getStorage(getFirebaseApp());
+}

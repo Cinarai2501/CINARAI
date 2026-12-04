@@ -21,6 +21,7 @@ export default function GuruDashboardPage() {
   const { filtered, search, setSearch, sortKey, sortDir, toggleSort } = useStudentFilter(rows);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [tab, setTab] = useState<'overview' | 'students' | 'ai'>('overview');
+  const [aiTab, setAiTab] = useState<'class' | 'individual'>('class');
 
   const detail = useStudentDetail(selectedUid ?? '', comics);
   const aiInsight = useStudentAiInsight();
@@ -134,6 +135,7 @@ export default function GuruDashboardPage() {
         ) : tab === 'students' ? (
           <StudentDirectory
             rows={filtered}
+            allRows={rows}
             loading={loading}
             errors={errors}
             progressUnavailable={errors.some((failure) => failure.operation === 'subscribeStudentProgress')}
@@ -144,9 +146,18 @@ export default function GuruDashboardPage() {
             sortDir={sortDir}
             onSort={toggleSort}
             onSelect={handleSelectStudent}
+            onBack={() => setTab('overview')}
           />
         ) : (
-          <AiAssistantPanel rows={rows} comics={comics} />
+          <AiAssistantPanel
+            rows={rows}
+            comics={comics}
+            summary={summary}
+            activeTab={aiTab}
+            onTabChange={setAiTab}
+            onBack={() => setTab('overview')}
+            onSelectStudent={handleSelectStudent}
+          />
         )}
       </div>
     </div>
