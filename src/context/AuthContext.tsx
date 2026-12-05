@@ -387,11 +387,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       ...(profile.nip !== undefined ? { nip: profile.nip } : {}),
       ...(profile.nuptk !== undefined ? { nuptk: profile.nuptk } : {}),
       ...(profile.subject !== undefined ? { subject: profile.subject } : {}),
+      ...(profile.bio !== undefined ? { bio: profile.bio } : {}),
       ...(profile.classLevel !== undefined
         ? { classLevel: profile.classLevel ?? deleteField() }
         : {}),
       ...(profile.photoURL !== undefined ? { photoURL: profile.photoURL } : {}),
     };
+    if (profile.displayName !== undefined || profile.photoURL !== undefined) {
+      await firebaseUpdateUserProfile(
+        currentUser,
+        profile.displayName ?? currentUser.displayName ?? '',
+        profile.photoURL ?? currentUser.photoURL ?? undefined,
+      );
+    }
     if (profile.username !== undefined) {
       await updateUserWithReservedUsername(currentUser.uid, profileUpdate, profile.username);
     } else {

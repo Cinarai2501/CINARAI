@@ -16,6 +16,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
   sendEmailVerification,
+  updatePassword as firebaseUpdatePassword,
   reload,
   type User,
   type UserCredential,
@@ -149,6 +150,28 @@ export const refreshCurrentUser = async (user: User): Promise<void> => {
     console.error('Refresh authenticated user error:', error);
     throw error;
   }
+};
+
+export const changePassword = async (
+  user: User,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> => {
+  const providers = user.providerData.map(({ providerId }) => providerId);
+  if (providers.includes(EmailAuthProvider.PROVIDER_ID)) {
+    if (!currentPassword) {
+      throw new Error('Masukkan password saat ini untuk mengonfirmasi perubahan.');
+    }
+    await reauthenticateWithCredential(
+      user,
+      EmailAuthProvider.credential(user.email ?? '', currentPassword),
+    );
+  } else if (providers.includes(GoogleAuthProvider.PROVIDER_ID)) {
+    await reauthenticateWithPopup(user, new GoogleAuthProvider());
+  } else {
+    throw new Error('Metode autentikasi ini belum mendukung perubahan password.');
+  }
+  await firebaseUpdatePassword(user, newPassword);
 };
 
 export const signInWithGoogle = async (): Promise<UserCredential> => {

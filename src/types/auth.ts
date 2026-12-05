@@ -31,6 +31,7 @@ export interface TeacherAccountProfileUpdate {
   nuptk?: string;
   subject?: string;
   classLevel?: User['classLevel'] | null;
+  bio?: string;
   photoURL?: string;
 }
 

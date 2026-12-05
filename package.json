@@ -10,7 +10,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts,.tsx",
-    "test": "node --import ./scripts/register-test-assets.cjs --import tsx --test src/features/learning-engine/content/contentPackages.test.ts src/features/learning-engine/utils/stageNavigation.test.ts src/lib/ai/router.test.ts src/app/api/ai/class-analysis/handler.test.ts src/app/api/ai/student-analysis/handler.test.ts src/lib/ai/service.test.ts src/lib/auth/authService.test.ts src/features/evaluasi-cinarai/evaluationModel.test.ts",
+    "test": "node --import ./scripts/register-test-assets.cjs --import tsx --test src/features/learning-engine/content/contentPackages.test.ts src/features/learning-engine/utils/stageNavigation.test.ts src/lib/ai/router.test.ts src/app/api/ai/class-analysis/handler.test.ts src/app/api/ai/student-analysis/handler.test.ts src/app/dashboard/guru/account/teacherAccountData.test.ts src/lib/ai/service.test.ts src/lib/auth/authService.test.ts src/features/evaluasi-cinarai/evaluationModel.test.ts",
     "test:ai-class-analysis:live": "tsx scripts/test-class-analysis-provider.ts",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",

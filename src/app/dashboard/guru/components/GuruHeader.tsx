@@ -106,11 +106,13 @@ export function GuruHeader({ accountMenuOpen, onToggleAccount, onLogout }: Props
 }
 
 export function TeacherScreenHeader({
+  onBack,
   title,
   titleId,
   eyebrow,
   subtitle,
   icon,
+  showBackButton = false,
 }: {
   onBack: () => void;
   title: string;
@@ -118,6 +120,7 @@ export function TeacherScreenHeader({
   eyebrow?: string;
   subtitle?: string;
   icon?: ReactNode;
+  showBackButton?: boolean;
 }) {
   return (
     <div className="relative h-[152px] overflow-hidden bg-blue-900 sm:h-[176px]">
@@ -131,6 +134,18 @@ export function TeacherScreenHeader({
       <div className="absolute inset-0 bg-gradient-to-r from-blue-950/75 via-blue-900/55 to-blue-950/30" />
       <div className="absolute inset-0 flex items-center px-3 py-3 sm:px-5 sm:py-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {showBackButton && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Kembali"
+              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/30 transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m15 18-6-6 6-6M9 12h12" />
+              </svg>
+            </button>
+          )}
           {icon && (
             <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/15 text-white ring-1 ring-white/30 shadow-sm sm:h-11 sm:w-11">
               {icon}
