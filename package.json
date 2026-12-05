@@ -23,7 +23,7 @@
     "prepare-badges": "npm run trim-badges && npm run optimize-badges && npm run publish-badges"
   },
   "engines": {
-    "node": "22.x"
+    "node": "24.x"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",

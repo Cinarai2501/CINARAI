@@ -3,7 +3,9 @@ const assert = require('node:assert/strict');
 const { deleteApp, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 
-test('Firebase Admin initializes its ID token verifier and rejects malformed tokens', async () => {
+test('Firebase Admin loads its ID token verifier on Node 24 and rejects malformed tokens', async () => {
+  assert.equal(Number(process.versions.node.split('.')[0]), 24);
+
   const app = initializeApp(
     { projectId: 'cinarai-runtime-compatibility-test' },
     `cinarai-runtime-compatibility-test-${process.pid}`,
