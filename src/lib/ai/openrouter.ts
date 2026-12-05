@@ -9,7 +9,6 @@ export class OpenRouterProvider implements AiProvider {
   async generate(payload: AiRequestPayload): Promise<AiResponse> {
     const apiKey = this.config.apiKey?.trim();
     console.warn('[AI Provider] Trying OpenRouter...');
-    console.warn(`[AI Provider] API Key = ${apiKey ? 'FOUND' : 'NOT FOUND'}`);
 
     if (!apiKey) {
       throw createAiProviderError(undefined, undefined, 'configuration');
@@ -51,7 +50,7 @@ export class OpenRouterProvider implements AiProvider {
           choices?: Array<{ message?: { content?: string } }>;
         };
       } catch {
-        throw createAiProviderError(undefined, undefined, 'invalid_response');
+        throw createAiProviderError(response.status, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Parsing Result = success');
@@ -59,13 +58,14 @@ export class OpenRouterProvider implements AiProvider {
       const content = parsed.choices?.[0]?.message?.content?.trim();
 
       if (!content) {
-        throw createAiProviderError(undefined, undefined, 'invalid_response');
+        throw createAiProviderError(response.status, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Success');
       return {
         provider: this.name,
         content,
+        statusCode: response.status,
         raw: parsed,
       };
     } catch (error) {

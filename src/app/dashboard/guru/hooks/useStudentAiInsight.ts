@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRef } from 'react';
-import { generateStudentInsight } from '@/lib/ai/service';
+import { requestStudentInsight } from '@/lib/ai/studentInsightClient';
 import type { AiInsight } from '../types';
 import type { ComicProgressDocument } from '@/types/firestore';
 
@@ -40,32 +40,33 @@ export function useStudentAiInsight() {
     setError(null);
     setInsight(null);
     try {
-      const result = await generateStudentInsight({
+      const result = await requestStudentInsight(uid, {
         studentName,
-        progressDocuments: progressList.map((p) => ({
-          comicId: p.comicId,
-          percentage: p.percentage,
-          status: p.status,
-          completedStage: p.completedStage,
+        progressDocuments: progressList.map((progress) => ({
+          comicId: progress.comicId,
+          percentage: progress.percentage,
+          status: progress.status,
+          completedStage: progress.completedStage,
         })),
-        reflections: (reflections as Array<Record<string, unknown>>).map((r) => ({
-          rating: typeof r.rating === 'number' ? r.rating : null,
-          stage: typeof r.stage === 'string' ? r.stage : undefined,
-          response: typeof r.response === 'string' ? r.response : undefined,
-          reflectionText: typeof r.reflectionText === 'string' ? r.reflectionText : undefined,
-        })),
-        activities: (activities as Array<Record<string, unknown>>).map((a) => ({
-          title: typeof a.title === 'string' ? a.title : undefined,
-          description: typeof a.description === 'string' ? a.description : undefined,
-          occurredAt: a.occurredAt,
-        })),
+        reflections: reflections.map((value) => {
+          const reflection = value as Record<string, unknown>;
+          return {
+            rating: typeof reflection.rating === 'number' ? reflection.rating : null,
+            stage: typeof reflection.stage === 'string' ? reflection.stage : undefined,
+            response: typeof reflection.response === 'string' ? reflection.response : undefined,
+            reflectionText: typeof reflection.reflectionText === 'string' ? reflection.reflectionText : undefined,
+          };
+        }),
+        activities: activities.map((value) => {
+          const activity = value as Record<string, unknown>;
+          return {
+            title: typeof activity.title === 'string' ? activity.title : undefined,
+            description: typeof activity.description === 'string' ? activity.description : undefined,
+          };
+        }),
       });
       if (selectedUid.current === uid && requestId.current === currentRequest) {
-        if (result.fallbackUsed) {
-          setError('Layanan AI tidak tersedia. Tidak ada analisis yang ditampilkan.');
-        } else {
-          setInsight(result);
-        }
+        setInsight(result);
       }
     } catch (err) {
       if (selectedUid.current === uid && requestId.current === currentRequest) {

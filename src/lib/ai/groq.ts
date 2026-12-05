@@ -9,7 +9,6 @@ export class GroqProvider implements AiProvider {
   async generate(payload: AiRequestPayload): Promise<AiResponse> {
     const apiKey = this.config.apiKey?.trim();
     console.warn('[AI Provider] Trying Groq...');
-    console.warn(`[AI Provider] API Key = ${apiKey ? 'FOUND' : 'NOT FOUND'}`);
 
     if (!apiKey) {
       throw createAiProviderError(undefined, undefined, 'configuration');
@@ -49,7 +48,7 @@ export class GroqProvider implements AiProvider {
           choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
         };
       } catch {
-        throw createAiProviderError(undefined, undefined, 'invalid_response');
+        throw createAiProviderError(response.status, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Parsing Result = success');
@@ -61,13 +60,14 @@ export class GroqProvider implements AiProvider {
           : '';
 
       if (!content?.trim()) {
-        throw createAiProviderError(undefined, undefined, 'invalid_response');
+        throw createAiProviderError(response.status, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Success');
       return {
         provider: this.name,
         content,
+        statusCode: response.status,
         raw: parsed,
       };
     } catch (error) {

@@ -11,6 +11,7 @@ export interface AiRequestPayload {
 export interface AiResponse {
   provider: AiProviderName;
   content: string;
+  statusCode?: number;
   raw?: unknown;
 }
 

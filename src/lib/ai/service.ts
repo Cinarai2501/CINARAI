@@ -85,6 +85,8 @@ interface GenerateTutorResponseOptions {
 interface GenerateStudentInsightOptions {
   retryCount?: number;
   router?: Pick<AiRouter, 'generate'>;
+  throwOnFailure?: boolean;
+  requestId?: string;
 }
 
 function formatActivitySummary(activities: StudentInsightContext['activities']): string {
@@ -139,18 +141,31 @@ function parseStudentInsightResponse(raw: string | undefined): StudentInsightRes
 
   try {
     const parsed = JSON.parse(jsonCandidate) as Partial<StudentInsightResponse>;
-    if (!parsed || typeof parsed !== 'object') {
+    const fields = [
+      parsed.capabilitySummary,
+      parsed.weakestStage,
+      parsed.bestStage,
+      parsed.errorPattern,
+      parsed.teacherRecommendation,
+      parsed.remedial,
+      parsed.enrichment,
+    ];
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !fields.every((field) => typeof field === 'string' && field.trim().length > 0)
+    ) {
       return null;
     }
 
     return {
-      capabilitySummary: parsed.capabilitySummary?.trim() || '—',
-      weakestStage: parsed.weakestStage?.trim() || '—',
-      bestStage: parsed.bestStage?.trim() || '—',
-      errorPattern: parsed.errorPattern?.trim() || '—',
-      teacherRecommendation: parsed.teacherRecommendation?.trim() || '—',
-      remedial: parsed.remedial?.trim() || '—',
-      enrichment: parsed.enrichment?.trim() || '—',
+      capabilitySummary: parsed.capabilitySummary!.trim(),
+      weakestStage: parsed.weakestStage!.trim(),
+      bestStage: parsed.bestStage!.trim(),
+      errorPattern: parsed.errorPattern!.trim(),
+      teacherRecommendation: parsed.teacherRecommendation!.trim(),
+      remedial: parsed.remedial!.trim(),
+      enrichment: parsed.enrichment!.trim(),
     };
   } catch {
     return null;
@@ -206,10 +221,12 @@ export async function generateStudentInsight(
     temperature: 0.55,
     maxTokens: 320,
   };
+  let lastError: unknown;
+  let invalidResponse = false;
 
   for (let attempt = 0; attempt <= retryCount; attempt += 1) {
     try {
-      const response = await router.generate(payload) as AiResponse;
+      const response = await router.generate(payload, options?.requestId) as AiResponse;
       const parsed = parseStudentInsightResponse(response.content);
       if (parsed) {
         return {
@@ -218,12 +235,26 @@ export async function generateStudentInsight(
           fallbackUsed: false,
         };
       }
+      invalidResponse = true;
     } catch (error) {
-      console.error('[generateStudentInsight] AI request failed', error);
-      if (error instanceof AiRouterError && error.logs.some((entry) => entry.statusCode === 429)) {
+      lastError = error;
+      console.error('[generateStudentInsight] AI request failed', {
+        code: error instanceof AiRouterError ? error.code : 'provider_failure',
+      });
+      if (!options?.throwOnFailure && error instanceof AiRouterError && error.logs.some((entry) => entry.statusCode === 429)) {
         throw new Error('Layanan AI sedang mencapai batas penggunaan. Silakan coba beberapa saat lagi.');
       }
     }
+  }
+
+  if (options?.throwOnFailure) {
+    if (lastError instanceof AiRouterError) {
+      throw lastError;
+    }
+    if (invalidResponse) {
+      throw new AiRouterError('AI provider returned an invalid student insight response.', [], 'invalid_response');
+    }
+    throw new AiRouterError('AI provider request failed.', [], 'provider_failure');
   }
 
   return buildFallbackStudentInsight(context);

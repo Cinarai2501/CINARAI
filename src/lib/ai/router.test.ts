@@ -40,16 +40,75 @@ class StubProvider implements AiProvider {
   }
 }
 
-test('falls back to the next provider when the first one hits a retryable error', async () => {
+test('fallback unit simulation tries the next provider after a quota failure', async () => {
+  const attempted: string[] = [];
   const router = new AiRouter([
-    new StubProvider('gemini', 'quota'),
-    new StubProvider('groq', 'success', 'fallback ok'),
+    {
+      name: 'gemini',
+      generate: async () => {
+        attempted.push('gemini');
+        throw createAiProviderError(429, '{"error":"quota exceeded"}');
+      },
+    },
+    {
+      name: 'groq',
+      generate: async () => {
+        attempted.push('groq');
+        return { provider: 'groq', content: 'fallback ok', statusCode: 200 };
+      },
+    },
   ]);
 
   const response = await router.generate({ prompt: 'Halo' });
 
+  assert.deepEqual(attempted, ['gemini', 'groq']);
   assert.equal(response.provider, 'groq');
   assert.equal(response.content, 'fallback ok');
+  assert.equal(response.statusCode, 200);
+});
+
+test('emits safe provider diagnostics with status, category, and duration for each attempt', async () => {
+  const diagnostics: Array<Record<string, unknown>> = [];
+  const logger = {
+    info: (...args: unknown[]) => {
+      if (args[0] === '[AI Router] Provider attempt') diagnostics.push(args[1] as Record<string, unknown>);
+    },
+    warn() {},
+    error: (...args: unknown[]) => {
+      if (args[0] === '[AI Router] Provider attempt') diagnostics.push(args[1] as Record<string, unknown>);
+    },
+  };
+  const router = new AiRouter(
+    [
+      {
+        name: 'gemini',
+        generate: async () => {
+          throw createAiProviderError(429, '{"error":"quota exceeded"}');
+        },
+      },
+      {
+        name: 'groq',
+        generate: async () => ({ provider: 'groq', content: 'ok', statusCode: 200 }),
+      },
+    ],
+    logger,
+  );
+
+  const requestId = 'diagnostic-request-1';
+  await router.generate({ prompt: 'Synthetic diagnostic request' }, requestId);
+
+  assert.deepEqual(diagnostics.map(({ provider, status, httpStatus, failureCategory }) => ({
+    provider,
+    status,
+    httpStatus,
+    failureCategory,
+  })), [
+    { provider: 'gemini', status: 'failed', httpStatus: 429, failureCategory: 'quota' },
+    { provider: 'groq', status: 'success', httpStatus: 200, failureCategory: null },
+  ]);
+  assert.ok(diagnostics.every((entry) => entry.requestId === requestId));
+  assert.ok(diagnostics.every(({ durationMs }) => typeof durationMs === 'number' && durationMs >= 0));
+  assert.ok(diagnostics.every((entry) => !JSON.stringify(entry).includes('quota exceeded')));
 });
 
 test('skips providers that do not have an API key configured', () => {

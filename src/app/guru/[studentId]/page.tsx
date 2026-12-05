@@ -8,7 +8,8 @@ import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { RoleProtectedRoute } from '@/components/auth/RoleProtectedRoute';
 import { getFirebaseFirestore } from '@/lib/firebase/client';
-import { generateStudentInsight, type StudentInsightResponse } from '@/lib/ai/service';
+import type { StudentInsightResponse } from '@/lib/ai/service';
+import { requestStudentInsight } from '@/lib/ai/studentInsightClient';
 import { getAllComics } from '@/lib/comicRepository';
 import { SINTAKS } from '@/types/progress';
 import type { CinaraiEvaluationProgress } from '@/types/evaluation';
@@ -216,10 +217,10 @@ export default function StudentDetailPage() {
       }
 
       try {
-        const result = await generateStudentInsight(
+        const result = await requestStudentInsight(
+          student.uid,
           {
             studentName: formatDisplayName(student),
-            email: student.email,
             progressDocuments: state.progressDocuments.map((document) => ({
               comicId: document.comicId,
               percentage: document.percentage,
@@ -235,10 +236,8 @@ export default function StudentDetailPage() {
             activities: state.activities.map((activity) => ({
               title: activity.title,
               description: activity.description,
-              occurredAt: activity.occurredAt,
             })),
-          },
-          { retryCount: 2 }
+          }
         );
 
         if (!active) return;
@@ -515,10 +514,10 @@ export default function StudentDetailPage() {
                       if (!student) return;
                       setInsightLoading(true);
                       setInsightError(null);
-                      void generateStudentInsight(
+                      void requestStudentInsight(
+                        student.uid,
                         {
                           studentName: formatDisplayName(student),
-                          email: student.email,
                           progressDocuments: progressDocuments.map((document) => ({
                             comicId: document.comicId,
                             percentage: document.percentage,
@@ -534,10 +533,8 @@ export default function StudentDetailPage() {
                           activities: activities.map((activity) => ({
                             title: activity.title,
                             description: activity.description,
-                            occurredAt: activity.occurredAt,
                           })),
-                        },
-                        { retryCount: 2 }
+                        }
                       ).then((result) => {
                         setInsight(result);
                       }).catch((error) => {

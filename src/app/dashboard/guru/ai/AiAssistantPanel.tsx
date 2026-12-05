@@ -3,17 +3,12 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { getUserToken } from '@/lib/firebase/auth';
+import { readClassAnalysisResponse } from './classAnalysisResponse';
+import type { ClassInsight } from './classAnalysisResponse';
 import { Card, ProgressRing, Skeleton } from '../components/ui';
 import { TeacherScreenHeader } from '../components/GuruHeader';
 import type { StudentRow, DashboardSummary } from '../types';
 import type { ComicDocument } from '@/types/firestore';
-
-interface ClassInsight {
-  summary: string;
-  laggingStudents: string[];
-  recommendations: string[];
-  provider?: string;
-}
 
 type AnalyticsTab = 'class' | 'individual';
 
@@ -65,15 +60,7 @@ export function AiAssistantPanel({
         }),
       });
 
-      const result = await response.json() as {
-        success?: boolean;
-        data?: ClassInsight;
-        error?: { message?: string };
-      };
-      if (!response.ok || !result.success || !result.data) {
-        throw new Error(result.error?.message ?? 'Analisis kelas gagal diproses. Silakan coba kembali.');
-      }
-      setInsight(result.data);
+      setInsight(await readClassAnalysisResponse(response));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menganalisis kelas');
     } finally {
@@ -272,7 +259,7 @@ function SummaryMetric({
   );
 }
 
-function ClassRecommendations({
+export function ClassRecommendations({
   insight,
   loading,
   error,

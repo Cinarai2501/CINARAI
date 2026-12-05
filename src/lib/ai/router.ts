@@ -22,8 +22,10 @@ const PROVIDER_DISPLAY_NAMES: Record<AiProviderName, string> = {
 };
 
 export interface AiRouterLogEntry {
+  requestId: string;
   provider: AiProviderName;
   status: 'success' | 'failed';
+  durationMs: number;
   reason?: string;
   code?: AiFailureCode;
   statusCode?: number;
@@ -102,12 +104,17 @@ export class AiRouter {
     return Promise.race([provider.generate(payload), timeoutPromise]);
   }
 
-  async generate(payload: AiRequestPayload): Promise<AiResponse> {
+  async generate(payload: AiRequestPayload, requestId = globalThis.crypto.randomUUID()): Promise<AiResponse> {
     const logs: AiRouterLogEntry[] = [];
 
     if (this.providers.length === 0) {
-      this.logger.error('[ai-router] No AI providers configured.');
-      this.logger.error('[ai-router] Checked environment variables: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY');
+      this.logger.error('[AI Router] No providers configured', {
+        event: 'ai_provider_attempts_exhausted',
+        requestId,
+        failureCategory: 'configuration',
+        attemptedProviders: 0,
+        durationMs: 0,
+      });
       throw new AiRouterError('Seluruh layanan AI sedang tidak tersedia.', logs, 'configuration');
     }
 
@@ -122,10 +129,26 @@ export class AiRouter {
       try {
         const response = await this.generateWithTimeout(provider, payload, this.timeoutMs);
         if (!response?.content?.trim()) {
-          throw new AiProviderError('invalid_response');
+          throw new AiProviderError('invalid_response', response?.statusCode);
         }
 
-        logs.push({ provider: provider.name, status: 'success' });
+        const durationMs = Date.now() - startMs;
+        logs.push({
+          requestId,
+          provider: provider.name,
+          status: 'success',
+          durationMs,
+          ...(response.statusCode === undefined ? {} : { statusCode: response.statusCode }),
+        });
+        this.logger.info('[AI Router] Provider attempt', {
+          event: 'ai_provider_attempt',
+          requestId,
+          provider: provider.name,
+          status: 'success',
+          httpStatus: response.statusCode ?? null,
+          failureCategory: null,
+          durationMs,
+        });
         this.logger.info(`[AI Router] Provider = ${providerLabel}`);
         this.logger.info('[AI Router] Status = success');
         this.logger.info(`[AI Router] Provider used = ${providerLabel}`);
@@ -133,7 +156,6 @@ export class AiRouter {
         this.logger.info(`[AI Router] router returned provider: ${providerLabel}`);
         return response;
       } catch (error) {
-        const elapsedMs = Date.now() - startMs;
         const isTimeout = error instanceof Error && error.message.startsWith('Timeout after');
         const statusCode = error instanceof AiProviderError
           ? error.statusCode
@@ -147,21 +169,35 @@ export class AiRouter {
             : createAiProviderError(statusCode, error instanceof Error ? error.message : '');
         const code = isTimeout ? 'timeout' : classifiedError?.code ?? 'provider_failure';
         const reason = isTimeout ? `Timeout after ${this.timeoutMs}ms` : `Provider request failed (${code})`;
+        const durationMs = Date.now() - startMs;
 
         logs.push({
+          requestId,
           provider: provider.name,
           status: 'failed',
+          durationMs,
           reason,
           code,
           ...(statusCode === undefined ? {} : { statusCode }),
         });
+        const diagnostic = {
+          event: 'ai_provider_attempt',
+          requestId,
+          provider: provider.name,
+          status: 'failed',
+          httpStatus: statusCode ?? null,
+          failureCategory: code,
+          durationMs,
+        };
 
         if (isTimeout) {
+          this.logger.warn('[AI Router] Provider attempt', diagnostic);
           this.logger.warn(`[AI Router] Provider = ${providerLabel}`);
-          this.logger.warn(`[AI Router] Elapsed = ${elapsedMs}ms`);
+          this.logger.warn(`[AI Router] Elapsed = ${durationMs}ms`);
           this.logger.warn(`[AI Router] Reason = Timeout`);
           this.logger.warn(`[AI Router] Timeout after ${this.timeoutMs}ms`);
         } else {
+          this.logger.error('[AI Router] Provider attempt', diagnostic);
           this.logger.error(`[AI Router] Provider = ${providerLabel}`);
           this.logger.error('[AI Router] Status = failed');
           this.logger.error(`[AI Router] HTTP Status = ${statusCode ?? 'n/a'}`);
