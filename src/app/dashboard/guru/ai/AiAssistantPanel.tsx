@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { AiRouter } from '@/lib/ai/router';
+import { getUserToken } from '@/lib/firebase/auth';
 import { Card, ProgressRing, Skeleton } from '../components/ui';
 import { TeacherScreenHeader } from '../components/GuruHeader';
 import type { StudentRow, DashboardSummary } from '../types';
@@ -45,46 +45,35 @@ export function AiAssistantPanel({
     setLoading(true);
     setError(null);
     try {
-      const lagging = rows.filter((r) => r.averageProgress < 40);
-      const avgProgress =
-        rows.length > 0
-          ? Math.round(rows.reduce((s, r) => s + r.averageProgress, 0) / rows.length)
-          : 0;
+      const token = await getUserToken();
+      if (!token) {
+        throw new Error('Sesi Anda berakhir. Silakan masuk kembali.');
+      }
 
-      const prompt = [
-        'Analisis kelas untuk guru CINARAI.',
-        `Total siswa: ${rows.length}`,
-        `Rata-rata progress: ${avgProgress}%`,
-        `Siswa dengan progress < 40%: ${lagging.map((r) => r.displayName).join(', ') || 'tidak ada'}`,
-        `Total komik tersedia: ${comics.length}`,
-        '',
-        'Berikan:',
-        '1. Ringkasan kondisi kelas (2-3 kalimat)',
-        '2. Daftar nama siswa yang perlu perhatian khusus',
-        '3. 3 rekomendasi tindak lanjut untuk guru',
-        '',
-        'Format JSON: { "summary": "...", "laggingStudents": ["..."], "recommendations": ["..."] }',
-      ].join('\n');
-
-      const router = AiRouter.createDefault();
-      const response = await router.generate({
-        prompt,
-        systemPrompt:
-          'Kamu adalah asisten guru CINARAI. Jawab hanya tentang pembelajaran numerasi berbasis etnomatematika. Kembalikan JSON valid.',
-        temperature: 0.5,
-        maxTokens: 400,
+      const response = await fetch('/api/ai/class-analysis', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          students: rows.map((row) => ({
+            displayName: row.displayName,
+            averageProgress: row.averageProgress,
+          })),
+          comicCount: comics.length,
+        }),
       });
 
-      const raw = response.content ?? '';
-      const jsonMatch = raw.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('Format respons AI tidak valid');
-      const parsed = JSON.parse(jsonMatch[0]) as Partial<ClassInsight>;
-      setInsight({
-        summary: parsed.summary ?? '—',
-        laggingStudents: Array.isArray(parsed.laggingStudents) ? parsed.laggingStudents : [],
-        recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
-        provider: response.provider,
-      });
+      const result = await response.json() as {
+        success?: boolean;
+        data?: ClassInsight;
+        error?: { message?: string };
+      };
+      if (!response.ok || !result.success || !result.data) {
+        throw new Error(result.error?.message ?? 'Analisis kelas gagal diproses. Silakan coba kembali.');
+      }
+      setInsight(result.data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menganalisis kelas');
     } finally {

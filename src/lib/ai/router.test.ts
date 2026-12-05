@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AiRouter, AiRouterError } from './router';
+import { createAiProviderError } from './provider';
 import type { AiProvider, AiRequestPayload, AiResponse } from './provider';
 
 class StubProvider implements AiProvider {
@@ -97,7 +98,7 @@ test('createDefault uses the requested provider priority order', () => {
     const router = AiRouter.createDefault();
     const providers = (router as unknown as { providers: AiProvider[] }).providers;
 
-    assert.deepEqual(providers.map((provider) => provider.name), ['gemini', 'openai', 'groq', 'openrouter']);
+    assert.deepEqual(providers.map((provider) => provider.name), ['gemini', 'groq', 'openrouter', 'openai']);
   } finally {
     Object.entries(previousEnv).forEach(([key, value]) => {
       if (value === undefined) {
@@ -107,6 +108,30 @@ test('createDefault uses the requested provider priority order', () => {
       }
     });
   }
+});
+
+test('classifies provider quota, rate limit, and invalid-key failures without retaining response details', () => {
+  const quotaError = createAiProviderError(429, '{"error":"quota exceeded"}');
+  const rateLimitError = createAiProviderError(429, '{"error":"too many requests"}');
+  const invalidKeyError = createAiProviderError(401, '{"error":"invalid API key"}');
+
+  assert.equal(quotaError.code, 'quota');
+  assert.equal(rateLimitError.code, 'rate_limit');
+  assert.equal(invalidKeyError.code, 'invalid_api_key');
+  assert.equal(quotaError.message.includes('quota exceeded'), false);
+  assert.equal(invalidKeyError.message.includes('invalid API key'), false);
+});
+
+test('marks empty provider content as an invalid response', async () => {
+  const router = new AiRouter(
+    [{ name: 'gemini', generate: async () => ({ provider: 'gemini', content: '  ' }) }],
+    { info() {}, warn() {}, error() {} },
+  );
+
+  await assert.rejects(
+    () => router.generate({ prompt: 'Halo' }),
+    (error: unknown) => error instanceof AiRouterError && error.code === 'invalid_response',
+  );
 });
 
 test('returns a friendly error when every provider fails', async () => {

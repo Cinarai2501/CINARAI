@@ -1,13 +1,5 @@
-import { summarizeResponseBody } from './provider';
+import { createAiProviderError } from './provider';
 import type { AiProvider, AiProviderConfig, AiRequestPayload, AiResponse } from './provider';
-
-function createProviderError(message: string, statusCode?: number): Error & { statusCode?: number } {
-  const error = new Error(message) as Error & { statusCode?: number };
-  if (typeof statusCode === 'number') {
-    error.statusCode = statusCode;
-  }
-  return error;
-}
 
 export class GroqProvider implements AiProvider {
   public readonly name = 'groq' as const;
@@ -20,8 +12,7 @@ export class GroqProvider implements AiProvider {
     console.warn(`[AI Provider] API Key = ${apiKey ? 'FOUND' : 'NOT FOUND'}`);
 
     if (!apiKey) {
-      console.error('[AI Provider] Groq failed: GROQ_API_KEY is not configured');
-      throw createProviderError('GROQ_API_KEY is not configured');
+      throw createAiProviderError(undefined, undefined, 'configuration');
     }
 
     try {
@@ -47,11 +38,9 @@ export class GroqProvider implements AiProvider {
       console.warn(`[AI Provider] Status Code = ${response.status}`);
 
       const rawBody = await response.text();
-      console.warn(`[AI Provider] Response Body = ${summarizeResponseBody(rawBody)}`);
 
       if (!response.ok) {
-        console.error(`[AI Provider] Groq failed: ${rawBody}`);
-        throw createProviderError(`HTTP ${response.status}: ${rawBody || response.statusText}`, response.status);
+        throw createAiProviderError(response.status, rawBody);
       }
 
       let data: unknown;
@@ -59,9 +48,8 @@ export class GroqProvider implements AiProvider {
         data = JSON.parse(rawBody) as {
           choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
         };
-      } catch (error) {
-        console.error('[AI Provider] Groq parsing failed', error);
-        throw createProviderError(`Parsing failed. Expected response with chat completion. Actual response: ${summarizeResponseBody(rawBody)}`);
+      } catch {
+        throw createAiProviderError(undefined, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Parsing Result = success');
@@ -73,8 +61,7 @@ export class GroqProvider implements AiProvider {
           : '';
 
       if (!content?.trim()) {
-        console.error('[AI Provider] Groq failed: empty content after parsing');
-        throw createProviderError(`Parsing failed. Expected response with text content. Actual response: ${summarizeResponseBody(parsed)}`);
+        throw createAiProviderError(undefined, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Success');
@@ -84,7 +71,7 @@ export class GroqProvider implements AiProvider {
         raw: parsed,
       };
     } catch (error) {
-      console.error('[AI Provider] Groq failed', error);
+      console.error('[AI Provider] Groq request failed');
       throw error;
     }
   }

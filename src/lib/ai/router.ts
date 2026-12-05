@@ -2,7 +2,8 @@ import { GeminiProvider } from './gemini';
 import { GroqProvider } from './groq';
 import { OpenRouterProvider } from './openrouter';
 import { OpenAIProvider } from './openai';
-import type { AiProvider, AiProviderConfig, AiProviderName, AiRequestPayload, AiResponse } from './provider';
+import { AiProviderError, createAiProviderError } from './provider';
+import type { AiFailureCode, AiProvider, AiProviderConfig, AiProviderName, AiRequestPayload, AiResponse } from './provider';
 
 const PROVIDER_TIMEOUT_MS = 8_000;
 
@@ -24,6 +25,7 @@ export interface AiRouterLogEntry {
   provider: AiProviderName;
   status: 'success' | 'failed';
   reason?: string;
+  code?: AiFailureCode;
   statusCode?: number;
 }
 
@@ -31,6 +33,7 @@ export class AiRouterError extends Error {
   constructor(
     message: string,
     public readonly logs: AiRouterLogEntry[],
+    public readonly code: AiFailureCode,
   ) {
     super(message);
     this.name = 'AiRouterError';
@@ -47,9 +50,9 @@ export class AiRouter {
   static createDefault(configs: Partial<Record<AiProviderName, AiProviderConfig>> = {}): AiRouter {
     const providers: AiProvider[] = [
       this.createProviderIfConfigured('gemini', configs.gemini),
-      this.createProviderIfConfigured('openai', configs.openai),
       this.createProviderIfConfigured('groq', configs.groq),
       this.createProviderIfConfigured('openrouter', configs.openrouter),
+      this.createProviderIfConfigured('openai', configs.openai),
     ].filter((provider): provider is AiProvider => Boolean(provider));
 
     return new AiRouter(providers);
@@ -104,8 +107,8 @@ export class AiRouter {
 
     if (this.providers.length === 0) {
       this.logger.error('[ai-router] No AI providers configured.');
-      this.logger.error('[ai-router] Checked environment variables: GEMINI_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY');
-      throw new AiRouterError('Seluruh layanan AI sedang tidak tersedia.', logs);
+      this.logger.error('[ai-router] Checked environment variables: GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY');
+      throw new AiRouterError('Seluruh layanan AI sedang tidak tersedia.', logs, 'configuration');
     }
 
     for (const [index, provider] of this.providers.entries()) {
@@ -119,7 +122,7 @@ export class AiRouter {
       try {
         const response = await this.generateWithTimeout(provider, payload, this.timeoutMs);
         if (!response?.content?.trim()) {
-          throw new Error(`Provider ${provider.name} returned empty content`);
+          throw new AiProviderError('invalid_response');
         }
 
         logs.push({ provider: provider.name, status: 'success' });
@@ -131,16 +134,25 @@ export class AiRouter {
         return response;
       } catch (error) {
         const elapsedMs = Date.now() - startMs;
-        const reason = error instanceof Error ? error.message : 'unknown error';
-        const isTimeout = reason.startsWith('Timeout after');
-        const statusCode = typeof (error as { statusCode?: unknown }).statusCode === 'number'
-          ? (error as { statusCode: number }).statusCode
-          : undefined;
+        const isTimeout = error instanceof Error && error.message.startsWith('Timeout after');
+        const statusCode = error instanceof AiProviderError
+          ? error.statusCode
+          : error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number'
+            ? error.statusCode
+            : undefined;
+        const classifiedError = error instanceof AiProviderError
+          ? error
+          : statusCode === undefined
+            ? undefined
+            : createAiProviderError(statusCode, error instanceof Error ? error.message : '');
+        const code = isTimeout ? 'timeout' : classifiedError?.code ?? 'provider_failure';
+        const reason = isTimeout ? `Timeout after ${this.timeoutMs}ms` : `Provider request failed (${code})`;
 
         logs.push({
           provider: provider.name,
           status: 'failed',
           reason,
+          code,
           ...(statusCode === undefined ? {} : { statusCode }),
         });
 
@@ -153,8 +165,7 @@ export class AiRouter {
           this.logger.error(`[AI Router] Provider = ${providerLabel}`);
           this.logger.error('[AI Router] Status = failed');
           this.logger.error(`[AI Router] HTTP Status = ${statusCode ?? 'n/a'}`);
-          this.logger.error(`[AI Router] Message = ${reason}`);
-          this.logger.error(error);
+          this.logger.error(`[AI Router] Failure code = ${code}`);
         }
 
         const nextProvider = this.providers[index + 1];
@@ -167,6 +178,19 @@ export class AiRouter {
 
     this.logger.error('[AI Router] All providers failed.');
 
-    throw new AiRouterError('Seluruh layanan AI sedang tidak tersedia.', logs);
+    const failureCodes = logs.map((entry) => entry.code);
+    const code: AiFailureCode = failureCodes.every((failureCode) => failureCode === 'timeout')
+      ? 'timeout'
+      : failureCodes.includes('quota')
+        ? 'quota'
+        : failureCodes.includes('rate_limit')
+          ? 'rate_limit'
+          : failureCodes.includes('invalid_api_key')
+            ? 'invalid_api_key'
+            : failureCodes.includes('invalid_response')
+              ? 'invalid_response'
+              : 'provider_failure';
+
+    throw new AiRouterError('Seluruh layanan AI sedang tidak tersedia.', logs, code);
   }
 }

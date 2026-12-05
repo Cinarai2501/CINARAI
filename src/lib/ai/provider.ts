@@ -25,23 +25,59 @@ export interface AiProviderConfig {
   baseUrl?: string;
 }
 
+export type AiFailureCode =
+  | 'quota'
+  | 'rate_limit'
+  | 'invalid_api_key'
+  | 'timeout'
+  | 'invalid_response'
+  | 'provider_failure'
+  | 'configuration';
+
+export class AiProviderError extends Error {
+  constructor(
+    public readonly code: AiFailureCode,
+    public readonly statusCode?: number,
+  ) {
+    super(`AI provider request failed: ${code}`);
+    this.name = 'AiProviderError';
+  }
+}
+
+export function createAiProviderError(
+  statusCode?: number,
+  responseBody?: string,
+  fallbackCode: AiFailureCode = 'provider_failure',
+): AiProviderError {
+  if (statusCode === 401 || statusCode === 403) {
+    return new AiProviderError('invalid_api_key', statusCode);
+  }
+
+  if (statusCode === 402) {
+    return new AiProviderError('quota', statusCode);
+  }
+
+  if (statusCode === 408 || statusCode === 504) {
+    return new AiProviderError('timeout', statusCode);
+  }
+
+  if (statusCode === 429) {
+    const body = responseBody?.toLowerCase() ?? '';
+    const isQuota = /quota|billing|insufficient[_ ]credits|usage limit/.test(body);
+    return new AiProviderError(isQuota ? 'quota' : 'rate_limit', statusCode);
+  }
+
+  if (fallbackCode === 'invalid_response') {
+    return new AiProviderError(fallbackCode, statusCode);
+  }
+
+  return new AiProviderError(fallbackCode, statusCode);
+}
+
 export function createAiProviderConfig(overrides: Partial<AiProviderConfig> = {}): AiProviderConfig {
   return {
     apiKey: overrides.apiKey,
     model: overrides.model,
     baseUrl: overrides.baseUrl,
   };
-}
-
-export function summarizeResponseBody(body: unknown): string {
-  if (typeof body === 'string') {
-    return body.length > 400 ? `${body.slice(0, 400)}…` : body;
-  }
-
-  try {
-    const value = JSON.stringify(body);
-    return value.length > 400 ? `${value.slice(0, 400)}…` : value;
-  } catch {
-    return '[unserializable]';
-  }
 }

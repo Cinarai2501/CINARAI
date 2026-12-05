@@ -1,13 +1,5 @@
-import { summarizeResponseBody } from './provider';
+import { createAiProviderError } from './provider';
 import type { AiProvider, AiProviderConfig, AiRequestPayload, AiResponse } from './provider';
-
-function createProviderError(message: string, statusCode?: number): Error & { statusCode?: number } {
-  const error = new Error(message) as Error & { statusCode?: number };
-  if (typeof statusCode === 'number') {
-    error.statusCode = statusCode;
-  }
-  return error;
-}
 
 export class GeminiProvider implements AiProvider {
   public readonly name = 'gemini' as const;
@@ -20,8 +12,7 @@ export class GeminiProvider implements AiProvider {
     console.warn(`[AI Provider] API Key = ${apiKey ? 'FOUND' : 'NOT FOUND'}`);
 
     if (!apiKey) {
-      console.error('[AI Provider] Gemini failed: GEMINI_API_KEY is not configured');
-      throw createProviderError('GEMINI_API_KEY is not configured');
+      throw createAiProviderError(undefined, undefined, 'configuration');
     }
 
     try {
@@ -50,11 +41,9 @@ export class GeminiProvider implements AiProvider {
       console.warn(`[AI Provider] Status Code = ${response.status}`);
 
       const rawBody = await response.text();
-      console.warn(`[AI Provider] Response Body = ${summarizeResponseBody(rawBody)}`);
 
       if (!response.ok) {
-        console.error(`[AI Provider] Gemini failed: ${rawBody}`);
-        throw createProviderError(`HTTP ${response.status}: ${rawBody || response.statusText}`, response.status);
+        throw createAiProviderError(response.status, rawBody);
       }
 
       let data: unknown;
@@ -62,9 +51,8 @@ export class GeminiProvider implements AiProvider {
         data = JSON.parse(rawBody) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
         };
-      } catch (error) {
-        console.error('[AI Provider] Gemini parsing failed', error);
-        throw createProviderError(`Parsing failed. Expected response with candidates content. Actual response: ${summarizeResponseBody(rawBody)}`);
+      } catch {
+        throw createAiProviderError(undefined, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Parsing Result = success');
@@ -72,8 +60,7 @@ export class GeminiProvider implements AiProvider {
       const content = parsed.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim();
 
       if (!content) {
-        console.error('[AI Provider] Gemini failed: empty content after parsing');
-        throw createProviderError(`Parsing failed. Expected response with text content. Actual response: ${summarizeResponseBody(parsed)}`);
+        throw createAiProviderError(undefined, undefined, 'invalid_response');
       }
 
       console.warn('[AI Provider] Success');
@@ -83,7 +70,7 @@ export class GeminiProvider implements AiProvider {
         raw: parsed,
       };
     } catch (error) {
-      console.error('[AI Provider] Gemini failed', error);
+      console.error('[AI Provider] Gemini request failed');
       throw error;
     }
   }
